@@ -16,7 +16,7 @@ where
 {
 }
 
-pub fn parse_mplg(input: &[u8]) -> Result<MplgAST, MplgAST> {
+pub fn parse_mplg(input: &[u8]) -> Result<MplgAST<'_>, MplgAST<'_>> {
     let parser = MplgParser;
     let all_of_the_span = StartAndLenSpan::<u32, u32>::from_start_len(0, input.len() as u32);
     let rules = &MplgRules;

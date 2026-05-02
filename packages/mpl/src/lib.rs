@@ -113,9 +113,9 @@
 //! - `T` is an union of `Σ` or `M` (Σ &cup; M) (`M` (= {(), f}) is a finite set of metasymbols).
 //! - `R` is a finite set of rules of the form
 //!     - `A = B C / D`  
-//!     A in V (A &isin; V),  
-//!     B, C, D in E (E = T &cup; V) (T &cap; V = &empty;) (B, C, D &isin; E).  
-//!     For any variable A there is exactly one rule with A to the left of `=`.
+//!       A in V (A &isin; V),  
+//!       B, C, D in E (E = T &cup; V) (T &cap; V = &empty;) (B, C, D &isin; E).  
+//!       For any variable A there is exactly one rule with A to the left of `=`.
 //! - S in V (S &isin; V) is the start variable.
 //!
 //! #### Empty

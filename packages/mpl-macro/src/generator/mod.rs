@@ -4,7 +4,7 @@ use quote::{format_ident, quote};
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
-use syn::{parse2, Attribute, DeriveInput, Generics, Ident, Lit, Meta};
+use syn::{parse2, Attribute, DeriveInput, Expr, ExprLit, Lit, Meta};
 
 pub use self::parser::generate_parser;
 pub use self::rules::generate_rules;
@@ -14,90 +14,77 @@ mod parser;
 mod rules;
 mod variable;
 
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 enum GrammarData {
     Mplg(Vec<u8>),
     None,
 }
 
 pub fn derive_parser(input: TokenStream) -> TokenStream {
-    let input = parse2(input).unwrap();
-    let (ref parser_ident, _generics, grammar_data) = parse_derive(input);
+    let input: DeriveInput = match parse2(input) {
+        Ok(input) => input,
+        Err(e) => return e.to_compile_error(),
+    };
+    let parser_ident = input.ident;
     let ident = parser_ident.to_string().replace("Parser", "");
-    let rules_ident = &format_ident!("{}Rules", ident);
-    let variable_ident = &format_ident!("{}Variable", ident);
+    let rules_ident = format_ident!("{}Rules", ident);
+    let variable_ident = format_ident!("{}Variable", ident);
+
+    let grammar_data = match input.attrs.as_slice() {
+        [] => Ok(GrammarData::None),
+        [attr] => get_grammar_data(attr),
+        _ => Err(syn::Error::new_spanned(
+            &parser_ident,
+            "expected at most one `#[mplg = \"...\"]` attribute",
+        )
+        .to_compile_error()),
+    };
 
     match grammar_data {
-        Ok(grammar_data) => {
-            match grammar_data {
-                // mplg = \"...\"
-                GrammarData::Mplg(data) => {
-                    let lines = parse_mplg(&data)
-                        .unwrap()
-                        .into_original()
-                        .expect("Lines")
-                        .into_lines();
-                    let variable = generate_variable(variable_ident, &lines);
-                    let rules = generate_rules(rules_ident, variable_ident, &lines);
-                    let parser = generate_parser(parser_ident, rules_ident, variable_ident);
+        Ok(GrammarData::Mplg(data)) => {
+            let lines = parse_mplg(&data)
+                .unwrap()
+                .into_original()
+                .expect("Lines")
+                .into_lines();
+            let variable = generate_variable(&variable_ident, &lines);
+            let rules = generate_rules(&rules_ident, &variable_ident, &lines);
+            let parser = generate_parser(&parser_ident, &rules_ident, &variable_ident);
 
-                    quote! {
-                        #variable
-                        #rules
-                        #parser
-                    }
-                }
-                GrammarData::None => TokenStream::new(),
+            quote! {
+                #variable
+                #rules
+                #parser
             }
         }
+        Ok(GrammarData::None) => TokenStream::new(),
         Err(e) => e,
     }
 }
 
-fn parse_derive(
-    input: DeriveInput,
-) -> (
-    Ident,
-    Generics,
-    Result<GrammarData, proc_macro2::TokenStream>,
-) {
-    let parser_ident = input.ident;
-    let generics = input.generics;
+fn get_grammar_data(attr: &Attribute) -> Result<GrammarData, TokenStream> {
+    let err = || syn::Error::new_spanned(attr, "expected `#[mplg = \"...\"]`").to_compile_error();
 
-    let attr = match input.attrs.len() {
-        0 => Ok(GrammarData::None),
-        1 => get_grammar_data(&input.attrs[0]),
-        _ => unimplemented!(),
+    let Meta::NameValue(name_value) = &attr.meta else {
+        return Err(err());
+    };
+    if !name_value.path.is_ident("mplg") {
+        return Err(err());
+    }
+    let Expr::Lit(ExprLit {
+        lit: Lit::Str(lit_str),
+        ..
+    }) = &name_value.value
+    else {
+        return Err(err());
     };
 
-    (parser_ident, generics, attr)
-}
-
-fn get_grammar_data(attr: &Attribute) -> Result<GrammarData, proc_macro2::TokenStream> {
-    if let Ok(Meta::NameValue(name_value)) = attr.parse_meta() {
-        match name_value.lit {
-            Lit::Str(lit_str) => {
-                if name_value.path.is_ident("mplg") {
-                    let attr = lit_str.value();
-                    let root = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".into());
-                    let full_path = Path::new(&root).join(&attr);
-                    let data = match read_file(&full_path) {
-                        Ok(data) => data,
-                        Err(e) => panic!("{} ({:#?})", e, full_path),
-                    };
-
-                    return Ok(GrammarData::Mplg(data));
-                } else {
-                    // unimplemented!()
-                }
-            }
-            _ => {
-                // unimplemented!()
-            }
-        }
+    let path = lit_str.value();
+    let root = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".into());
+    let full_path = Path::new(&root).join(&path);
+    match read_file(&full_path) {
+        Ok(data) => Ok(GrammarData::Mplg(data)),
+        Err(e) => panic!("{} ({:#?})", e, full_path),
     }
-
-    Err(syn::Error::new_spanned(attr, "expected `mplg = \"...\"`").to_compile_error())
 }
 
 fn read_file<P: AsRef<Path>>(path: P) -> std::io::Result<Vec<u8>> {

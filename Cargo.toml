@@ -1,4 +1,5 @@
 [workspace]
+resolver = "2"
 members = [
   # Packages
   "packages/mpl",
@@ -6,3 +7,10 @@ members = [
   # Examples
   "examples/paren",
 ]
+
+[workspace.dependencies]
+mpl = { version = "0.2", path = "packages/mpl" }
+mpl-macro = { version = "0.1", path = "packages/mpl-macro" }
+proc-macro2 = "1"
+quote = "1"
+syn = "2"

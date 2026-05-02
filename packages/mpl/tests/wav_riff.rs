@@ -16,11 +16,16 @@ enum WavRiffVariable {
     U32,
 }
 
+#[allow(dead_code)]
 #[derive(Debug)]
 enum U16OrU32 {
     // U16(u16),
     U32(u32),
 }
+
+type WavSpan = StartAndLenSpan<u32, u16>;
+type WavAst = AST<WavRiffVariable, WavSpan, U16OrU32>;
+type WavParseResult = Result<WavAst, WavAst>;
 
 impl Variable for WavRiffVariable {}
 
@@ -115,10 +120,8 @@ fn wav_riff() {
     // all of the span
     let all_of_the_span = StartAndLenSpan::<u32, u16>::from_start_len(0, input.len() as u16);
 
-    let result: Result<
-        AST<WavRiffVariable, StartAndLenSpan<u32, u16>, U16OrU32>,
-        AST<WavRiffVariable, StartAndLenSpan<u32, u16>, U16OrU32>,
-    > = parser.parse(input, &rules, &WavRiffVariable::Riff, &all_of_the_span);
+    let result: WavParseResult =
+        parser.parse(input, &rules, &WavRiffVariable::Riff, &all_of_the_span);
 
     assert!(result.is_ok());
 
@@ -128,10 +131,8 @@ fn wav_riff() {
     // all of the span
     let all_of_the_span = StartAndLenSpan::<u32, u16>::from_start_len(0, input.len() as u16);
 
-    let result: Result<
-        AST<WavRiffVariable, StartAndLenSpan<u32, u16>, U16OrU32>,
-        AST<WavRiffVariable, StartAndLenSpan<u32, u16>, U16OrU32>,
-    > = parser.parse(input, &rules, &WavRiffVariable::Riff, &all_of_the_span);
+    let result: WavParseResult =
+        parser.parse(input, &rules, &WavRiffVariable::Riff, &all_of_the_span);
 
     assert!(result.is_err());
 }

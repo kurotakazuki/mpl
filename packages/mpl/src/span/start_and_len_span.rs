@@ -157,7 +157,6 @@ mod tests {
     #[test]
     fn merge_lhs_and_rhs() {
         let input: String = (0..=54)
-            .into_iter()
             .map(|n: usize| n.to_string())
             .collect::<Vec<String>>()
             .join("");

@@ -2,31 +2,90 @@
 
 [![Crate](https://img.shields.io/crates/v/mpl.svg)](https://crates.io/crates/mpl)
 [![API](https://docs.rs/mpl/badge.svg)](https://docs.rs/mpl)
+[![CI](https://github.com/kurotakazuki/mpl/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurotakazuki/mpl/actions/workflows/ci.yml)
 
-This is minimal parser combinator of Minimal Parsing Language (MPL) like Top-Down Parsing Language (TDPL). It creates an abstract syntax tree (AST) for each input.
+A one-rule parsing language for Rust that stays small and still gives you an AST.
 
-## Getting Started
-1. implement `Variable`
-2. insert each rule into `HashMap`
-3. `minimal_parse()`
+MPL is a deliberately minimal parsing language built around a single rule form: `A = B C / D`. That constraint keeps the grammar easy to read, teach, and maintain while still supporting `str`, `[u8]`, AST construction, and parser generation from `.mplg` files with `mpl-macro`.
 
-- Optional
-    - implement `Input`
-        - supports `[T]` and `str` by default
-    - implement `Position`
-        - supports `u*`, `i*`, and `f*` by default
-    - implement `Span`
-        - supports `StartAndLenSpan` by default
-    - implement `Terminal`
-        - supports `SliceTerminal`, `StrTerminal`, and `U8SliceTerminal` by default
-    - implement `Output`
-        - supports `()` by default
-    - implement `Rules`
-        - supports `HashMap` by default
-    - implement `Parse`
-        - supports `[T]`, `str`, and `[u8]` by default
+Minimal syntax does not mean minimal expressive power. TDPL and GTDPL are known to be equivalent to PEGs in effective recognition power, and MPL keeps that top-down, recognition-based style in a one-rule surface designed for real machine-oriented languages.
 
-### Example
+## Why MPL?
+- One rule form. The whole grammar is built from `A = B C / D`, so there is less syntax to learn and fewer cases to reason about.
+- TDPL-class expressive core. The same small rule shape can encode sequence, prioritized choice, recursion, repetition, and negative predicates.
+- Minimal language, practical output. Keep the grammar tiny while still producing ASTs for inspection, transformation, or code generation.
+- Two onboarding paths. Start with `#[derive(Parse)]` for the shortest path, or write rules directly in Rust when you need full control.
+- Text and binary friendly. Parse `str`, `&[u8]`, and custom input, span, terminal, and output types.
+
+## Good Fit For
+- Small DSLs and configuration languages where a tiny grammar is a feature.
+- Binary or mixed text/binary formats that still need a syntax tree.
+- Deterministic, PEG/TDPL-style machine languages where you want expressive recognition without a large grammar surface.
+- Prototypes, developer tools, and compilers where a one-rule grammar is easier to evolve than a large parser toolchain.
+
+## Quick Start
+
+`Cargo.toml`:
+```toml
+[dependencies]
+mpl = "0.2"
+
+# Optional: derive a parser from a .mplg grammar file
+mpl-macro = "0.1"
+```
+
+You can adopt MPL in two ways:
+1. Move the grammar into a `.mplg` file and derive the parser when you want less boilerplate.
+2. Write rules directly in Rust when you want full control.
+
+### Generate A Parser From `.mplg`
+
+If you want the smallest authoring surface, keep the grammar in a file and use `#[derive(Parse)]`.
+
+The `mpl-macro` crate provides a `Parse` derive that reads an MPLG grammar file
+and generates the variable enum, the rules struct (with each `*_RULE` constant
+and a `Rules` trait `impl`), and the `Parser` impl for you.
+
+`parentheses.mplg`:
+```text
+Open = { Char('(') } Parentheses / ()
+Parentheses = Open Close / f
+Close = { Char(')') } Open / f
+```
+
+`main.rs`:
+```rust
+use mpl::parser::Parser;
+use mpl::span::StartAndLenSpan;
+use mpl::trees::AST;
+use mpl_macro::Parse;
+
+#[derive(Parse, Debug)]
+#[mplg = "parentheses.mplg"]
+pub struct ParenParser;
+
+fn main() {
+    let parser = ParenParser;
+    let input = b"(()(()))";
+
+    let all_of_the_span =
+        StartAndLenSpan::<u32, u16>::from_start_len(0, input.len() as u16);
+    let result: Result<
+        AST<ParenVariable, StartAndLenSpan<u32, u16>, ()>,
+        AST<ParenVariable, StartAndLenSpan<u32, u16>, ()>,
+    > = parser.parse(input, &ParenRules, &ParenVariable::Open, &all_of_the_span);
+
+    assert!(result.is_ok());
+}
+```
+
+The derive strips a trailing `Parser` from the struct name and uses the
+remaining stem (here `Paren`) to generate `ParenVariable` and `ParenRules`.
+
+### Build A Parser In Rust
+
+If you want the same one-rule model with complete control over rules and outputs, define them directly in Rust.
+
 ```rust
 use crate::ParenthesesVariable::*;
 use mpl::parser::Parser;
@@ -97,7 +156,7 @@ fn main() {
 }
 ```
 
-### Test Examples
+## Examples
 <!-- - [Number](tests/number.rs) -->
 - [Parentheses](examples/paren)
 <!-- - [Wav Riff](tests/wav_riff.rs) -->
@@ -187,12 +246,16 @@ A = "A" "abc" / [0, 0, 0]
 Supports `&str, &[u8]` at this moment. -->
 
 ## Difference between TDPL and MPL
-The biggest difference between the two grammars is the rule form. There are two rule forms in TDPL.
+The core design choice in MPL is to reduce the grammar to one rule form. TDPL has two rule forms, and PEGs were later shown to be reducible to TDPL/GTDPL with equivalent effective recognition power.
 
 > `A..BC/D`, A,B,C,D in V.  
 > `A..a`, a in &sum; &cup; {&epsilon;, f}, f is a metasymbol not in &sum; and &epsilon; is the null string.
 
-MPL, on the other hand, has one rule form.
+MPL, on the other hand, keeps everything in a single form:
+
+> `A = B C / D`
+
+That is the main simplification and the main selling point of the language: MPL aims to keep TDPL/PEG-class expressive power in a much smaller surface syntax.
 
 
 ## MPLG (MPL Grammar) syntax
