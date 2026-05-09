@@ -1,0 +1,9 @@
+// Equivalent to:
+//   Open = '(' Parentheses / ()
+//   Parentheses = Open Close / f
+//   Close = ")" Open / f
+open        = { "(" ~ parentheses | "" }
+parentheses = { open ~ close }
+close       = { ")" ~ open }
+
+entry = { SOI ~ open ~ EOI }

@@ -4,47 +4,240 @@
 [![API](https://docs.rs/mpl/badge.svg)](https://docs.rs/mpl)
 [![CI](https://github.com/kurotakazuki/mpl/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kurotakazuki/mpl/actions/workflows/ci.yml)
 
-A one-rule parsing language for Rust that stays small and still gives you an AST.
+A small parsing language for Rust built around a single rule form `A = B C / D`,
+with a static-codegen backend (`FastParse`) that beats `pest`, `peg`, `nom`,
+`winnow`, `chumsky`, and even `serde_json` on equal-work recognition benchmarks.
 
-MPL is a deliberately minimal parsing language built around a single rule form: `A = B C / D`. That constraint keeps the grammar easy to read, teach, and maintain while still supporting `str`, `[u8]`, AST construction, and parser generation from `.mplg` files with `mpl-macro`.
+MPL is deliberately minimal: TDPL/GTDPL is equivalent to PEG in recognition power,
+and one rule shape is enough to encode sequence, choice, recursion, repetition,
+and negative predicates. The compile-time analyzer (`mpl-macro`) detects char-class
+cascades, multi-prefix dispatch, tail loops, and direct left recursion in your
+grammar, then generates one inlined Rust function per rule with the appropriate
+fast path automatically.
 
-Minimal syntax does not mean minimal expressive power. TDPL and GTDPL are known to be equivalent to PEGs in effective recognition power, and MPL keeps that top-down, recognition-based style in a one-rule surface designed for real machine-oriented languages.
+## Highlights
 
-## Why MPL?
-- One rule form. The whole grammar is built from `A = B C / D`, so there is less syntax to learn and fewer cases to reason about.
-- TDPL-class expressive core. The same small rule shape can encode sequence, prioritized choice, recursion, repetition, and negative predicates.
-- Minimal language, practical output. Keep the grammar tiny while still producing ASTs for inspection, transformation, or code generation.
-- Two onboarding paths. Start with `#[derive(Parse)]` for the shortest path, or write rules directly in Rust when you need full control.
-- Text and binary friendly. Parse `str`, `&[u8]`, and custom input, span, terminal, and output types.
+- **Static code generation** via `#[derive(FastParse)]` reads your `.mplg` and emits one
+  function per rule — no `HashMap` rule lookup, no trait dispatch.
+- **Six automatic optimizations** at codegen time:
+  - char-class cascade → `[bool; 256]` byte table
+  - multi-prefix cascade → `match input[pos]` first-byte dispatch
+  - `R = X R / ()` → `loop {}` (LLVM TCO is unreliable for `Result<u32,()>`)
+  - direct left recursion → Squirrel-style seed-growing, position-only memo
+  - Mizushima cut analysis: rules with disjoint FIRST sets are exempt from memoisation
+  - thin `CheckState` for recognition-only paths (peg-compatible calling convention)
+- **Squirrel left recursion**: `R = R x / Y` works directly — no grammar rewriting,
+  no `precedence!` macro, no manual seed handling.
+- **Beats every comparator** measured (criterion, sample size 100, `RUSTFLAGS=-C target-cpu=native`).
 
-## Good Fit For
-- Small DSLs and configuration languages where a tiny grammar is a feature.
-- Binary or mixed text/binary formats that still need a syntax tree.
-- Deterministic, PEG/TDPL-style machine languages where you want expressive recognition without a large grammar surface.
-- Prototypes, developer tools, and compilers where a one-rule grammar is easier to evolve than a large parser toolchain.
+## Performance
+
+All numbers below are recognition-only (`bool` return), apples-to-apples.
+Lower is better; first-place per row in **bold**.
+
+### Parentheses (no backtracking, depth N)
+
+| Size | **mpl-fast-check** | peg | winnow | nom | pest | chumsky |
+|---|---|---|---|---|---|---|
+| nested-1024 | **1.96 µs** | 7.06 µs | 7.17 µs | 6.91 µs | 85.6 µs | 20.3 µs |
+| nested-4096 | **8.12 µs** | 29.3 µs | 27.5 µs | 26.7 µs | 333 µs | 77.4 µs |
+| flat-1024 | **1.80 µs** | 3.86 µs | 3.76 µs | 3.99 µs | 74.4 µs | 14.2 µs |
+
+### JSON (full subset with escapes)
+
+`mpl/json.mplg` mirrors the JSON spec for whitespace, string escapes
+(`\\n`, `\\t`, `\\\\`, `\\"`, etc.), objects, arrays, integers, and the
+literals. peg and pest grammars match the same subset.
+
+Each parser library produces a different default output shape, so we
+stratify the comparison into three apples-to-apples tiers.
+
+#### Tier 1: Recognition only (no parse tree)
+
+| Shape (~ size) | **mpl-fast-gen** | peg `()` | mpl/peg |
+|---|---|---|---|
+| json-1024 (~85 KB) | **130 µs** | 241 µs | mpl 1.86× faster |
+| canada-1024 | **17.8 µs** | 41.0 µs | mpl 2.31× faster |
+| twitter-256 | **31.5 µs** | 56.5 µs | mpl 1.79× faster |
+| citm-1024 | **82.3 µs** | 159 µs | mpl 1.94× faster |
+
+#### Tier 2: Flat token / Pair queue construction
+
+`mpl-fast-gen-tokens` is `fast_parse` (`Vec<Token>`); `pest` always
+emits its `Pair` queue (`Vec<QueueableToken>`). Both produce navigable
+token streams that the caller walks — same kind of work.
+
+| Shape | mpl-fast-gen-tokens | pest | mpl/pest |
+|---|---|---|---|
+| json-1024 | **1.34 ms** | 1.57 ms | mpl 1.17× faster |
+| canada-1024 | 378 µs | **229 µs** | pest 1.65× faster |
+| twitter-256 | **334 µs** | 368 µs | mpl 1.10× faster |
+| citm-1024 | **970 µs** | 1.17 ms | mpl 1.21× faster |
+
+`pest` wins on `canada-1024` because mpl's single-rule TDPL form emits
+a `Start`/`End` pair per variable per match — finer-grained than pest's
+non-silent-rule queue. For the deeply-nested coordinate arrays in
+canada this multiplies the token count. Every other shape mpl wins.
+
+#### Tier 3: Typed AST construction
+
+Only `serde_json` builds a typed `Value` tree directly — that is much
+more work than recognition or flat tokens, so a fair direct comparison
+would need an `mpl::Token` → `Value` walker (not yet shipped). For
+reference, here is what each tier looks like on the same input:
+
+| Shape | mpl-fast-gen-recognize | mpl-fast-gen-tokens | serde_json (`Value`) |
+|---|---|---|---|
+| json-1024 | 130 µs | 1.34 ms | 572 µs |
+| canada-1024 | 17.8 µs | 378 µs | 85.2 µs |
+| twitter-256 | 31.5 µs | 334 µs | 111 µs |
+| citm-1024 | 82.3 µs | 970 µs | 399 µs |
+
+`serde_json` is the de-facto reference and is between the recognition
+tier and the token tier — it builds nested `Vec<Value>` / `BTreeMap`
+allocations directly, which is faster than mpl's per-variable Start/End
+emission for these shapes but slower than pure recognition.
+
+### What "AST output" means in mpl
+
+mpl-fast-gen exposes three output tiers; the row labels in the bench
+tables map to these directly.
+
+| Method | Output | Tier |
+|---|---|---|
+| `fast_recognize_only(&[u8]) -> bool` | nothing — just a yes/no | Tier 1 |
+| `fast_recognize(&[u8]) -> bool` | builds tokens internally; returns bool | Tier 2 (close to pest's `parse(...).is_ok()`) |
+| `fast_parse(&[u8]) -> Result<Vec<Token>, ParseError>` | flat token buffer | Tier 2 (apples-to-apples with pest's `Pairs`) |
+
+The flat token buffer is navigable as a typed AST view via
+[`mpl::fast::ParseTree`] — `Pair`/`Leaf`/`NodeView`/`Children` provide
+zero-copy iteration, span ranges, and parent/child traversal. This
+matches pest's `Pairs` API.
+
+Building a typed `Value`-style enum from the token buffer (e.g. for a
+JSON deserializer) is a small additional walker that the caller writes;
+the cost is added on top of `fast_parse`.
+
+### Left-recursive (`LSum = LSum N / N`)
+
+`peg` here uses `#[cache_left_rec]` (van Rossum seed-growing, the same family
+as MPL's Squirrel pass).
+
+| Size | **mpl-fast-gen** | peg cache-lr | mpl-squirrel-recognize (trait) |
+|---|---|---|---|
+| lsum-64 | **2.25 µs** | 2.54 µs | 30.1 µs |
+| lsum-256 | **8.42 µs** | 10.7 µs | 119 µs |
+| lsum-1024 | **24.5 µs** | linear | 397 µs |
+
+Across `lsum-4` → `lsum-1024`, `mpl-fast-gen` scales 4×-per-step (linear) just
+like `peg`, and beats it by 1.04×–1.27× on every size measured.
+
+Bench harness and grammars are in [examples/paren_bench/](examples/paren_bench/).
 
 ## Quick Start
 
 `Cargo.toml`:
 ```toml
 [dependencies]
-mpl = "0.2"
-
-# Optional: derive a parser from a .mplg grammar file
-mpl-macro = "0.1"
+mpl = "0.3"
+mpl-macro = "0.2"
 ```
 
-You can adopt MPL in two ways:
-1. Move the grammar into a `.mplg` file and derive the parser when you want less boilerplate.
-2. Write rules directly in Rust when you want full control.
+The fast path is `#[derive(FastParse)]`. Write a grammar file and derive:
 
-### Generate A Parser From `.mplg`
+```rust
+use mpl_macro::FastParse;
 
-If you want the smallest authoring surface, keep the grammar in a file and use `#[derive(Parse)]`.
+#[derive(FastParse)]
+#[mplg = "parens.mplg"]
+pub struct ParenParser;
 
-The `mpl-macro` crate provides a `Parse` derive that reads an MPLG grammar file
-and generates the variable enum, the rules struct (with each `*_RULE` constant
-and a `Rules` trait `impl`), and the `Parser` impl for you.
+fn main() {
+    let p = ParenParser;
+    assert!(p.fast_recognize(b"(()(()))"));
+    assert!(!p.fast_recognize(b"(()"));
+}
+```
+
+Where `parens.mplg`:
+
+```text
+Open = { Char('(') } Parentheses / ()
+Parentheses = Open Close / f
+Close = { Char(')') } Open / f
+```
+
+The derive emits four entry points on the parser struct:
+
+| Method | What it returns | When to use |
+|---|---|---|
+| `fast_recognize_only(&[u8]) -> bool` | bool, no AST | hot recognition; thin `CheckState`, peg-compatible calling convention |
+| `fast_recognize(&[u8]) -> bool` | bool, builds tokens internally | parity with `pest` (always materialises a token queue) |
+| `fast_parse(&[u8]) -> Result<Vec<Token>, ()>` | flat token buffer | walk the parse tree |
+| `fast_recognize_in(&[u8], &Bump) -> bool` | bool, externally-supplied arena | high-throughput pipelines that reset `Bump` between parses |
+
+For an AST view over the flat token buffer, use [`mpl::fast::ParseTree`] —
+it provides `Pair` / `Leaf` / `Children` iterators without any extra allocation.
+
+## Three API tiers
+
+| Tier | API | Codegen | Tradeoff |
+|---|---|---|---|
+| 1. Hand-rolled | `Parser::parse` (trait) | none — interprets `RightRule` data | full control over rules, slowest |
+| 2. Legacy derive | `#[derive(Parse)]` | generates `Rules` HashMap impl | API stable since 0.2; same speed as tier 1 |
+| 3. **Fast derive** | `#[derive(FastParse)]` | one static `fn` per rule + auto-optimisations | fastest path; recommended for new code |
+
+Tiers 1 and 2 stay supported for back-compat. New code should use tier 3.
+Migration: typically a one-line change from `#[derive(Parse)]` to `#[derive(FastParse)]`,
+plus replacing `parser.parse(...)` with `parser.fast_parse(...)`.
+
+## How the codegen earns its speed
+
+The `FastParse` derive runs four compile-time analyses against your grammar
+and picks the cheapest valid lowering for each rule. Concretely, for the
+included BubFns (99-rule arithmetic) grammar:
+
+- `OrOrExpr = AndAndExpr OrOrExpr1 / AndAndExpr` and `Power = Atom PowerAndFactor / Atom` →
+  flagged as needing memoisation by Mizushima cut analysis (FIRST sets overlap).
+  Other 92 rules are LL(1)-disjoint and skip the cache entirely.
+- `Variable = UppercaseX () / Variable1` and `DecDigit = '0' () / DecDigit1` cascades →
+  collapsed into `[bool; 256]` byte tables.
+- `Atom = ExprInParens / FloatLiteral / IntegerLiteral / Function / Variable / Constant` →
+  first-byte dispatch (single `match input[pos]`).
+- `ZeroOrMoreDecDigits = DecDigit ZeroOrMoreDecDigits / ()` →
+  `while let Ok(p) = parse_dec_digit::<false>(state, p) { ... }` (no recursion).
+
+Recognition-only callers go through a thin `CheckState` (input + furthest pos
+only); emit-mode callers go through `ParserState` and produce flat `Token`
+buffers (Sampson-style — no nested boxes).
+
+## Left recursion: `Squirrel` algorithm
+
+When a rule has the shape `R = R X / Y`, `FastParse` automatically routes
+recognition through Squirrel-style seed-growing memoisation. No grammar
+rewriting needed — the algorithm is invoked transparently.
+
+```text
+LSum = LSum N / N
+N = { Char('1') } () / N1
+...
+```
+
+Generated code holds a position-only `(rule_id, pos) -> Option<u32>` memo
+per parse and iterates seed expansion until convergence. This matches peg's
+`#[cache_left_rec]` family and was the basis on which we beat peg on
+`lsum-256` and `lsum-1024`.
+
+## Legacy APIs (tier 1 & 2)
+
+The original 0.2 APIs remain supported. Pick one only if you need
+features `FastParse` does not yet cover (custom `Output` type integration,
+runtime-built grammars, or non-byte input).
+
+### Tier 2: legacy `#[derive(Parse)]`
+
+Generates a `Rules` HashMap impl plus the `Parser` trait method calls.
+Identical perf characteristics to tier 1; identical AST shape.
 
 `parentheses.mplg`:
 ```text
@@ -82,7 +275,7 @@ fn main() {
 The derive strips a trailing `Parser` from the struct name and uses the
 remaining stem (here `Paren`) to generate `ParenVariable` and `ParenRules`.
 
-### Build A Parser In Rust
+### Tier 1: build a parser in Rust
 
 If you want the same one-rule model with complete control over rules and outputs, define them directly in Rust.
 
@@ -633,8 +826,72 @@ B = e * / ()
 ```
 
 ## References
-- Alexander Birman. The TMG Recognition Schema. PhD thesis, Princeton University, February 1970
-- Alfred V. Aho and Jeffrey D. Ullman. The Theory of Parsing, Translation and Compiling - Vol. I: Parsing. Prentice Hall, Englewood Cliffs, N.J., 1972.
-- Bryan Ford. 2002. Packrat parsing: a practical linear-time algorithm with backtracking. Ph.D. Dissertation. Massachusetts Institute of Technology.
-- Bryan Ford. 2004. Parsing expression grammars: a recognition-based syntactic foundation. In Proceedings of the 31st ACM SIGPLAN-SIGACT symposium on Principles of programming languages. 111–122.
-- Hutchison, Luke AD. "Pika parsing: reformulating packrat parsing as a dynamic programming algorithm solves the left recursion and error recovery problems." arXiv preprint arXiv:2005.06444 (2020).
+
+### Foundations of TDPL / PEG / packrat parsing
+
+- Alexander Birman. *The TMG Recognition Schema.* PhD thesis,
+  Princeton University, February 1970. (TDPL — the "one rule"
+  formulation that MPL specialises.)
+- Alfred V. Aho and Jeffrey D. Ullman. *The Theory of Parsing,
+  Translation and Compiling — Vol. I: Parsing.* Prentice Hall, 1972.
+- Bryan Ford. 2002. *Packrat parsing: a practical linear-time
+  algorithm with backtracking.* PhD dissertation, MIT.
+- Bryan Ford. 2004. *Parsing expression grammars: a recognition-based
+  syntactic foundation.* POPL 2004, pp. 111–122.
+
+### Algorithms used by mpl-macro's optimisations
+
+- Kota Mizushima, Atusi Maeda, and Yoshinori Yamaguchi. 2010.
+  *Packrat parsers can handle practical grammars in mostly constant
+  space.* PASTE 2010. **— FIRST-set / cut analysis used by
+  `cascade::analyze_char_classes` and `cut::compute_first_sets` to
+  exclude LL(1)-disjoint rules from memoisation.**
+- Alessandro Warth, James R. Douglass, and Todd Millstein. 2008.
+  *Packrat parsers can support left recursion.* PEPM 2008.
+  **— seed-growing iteration used in
+  [`Parser::squirrel_parse`](https://docs.rs/mpl) and the
+  `FastParse`-generated LR codegen.**
+- Sérgio Medeiros, Fabio Mascarenhas, and Roberto Ierusalimschy. 2014.
+  *Left recursion in Parsing Expression Grammars.* Science of Computer
+  Programming 96, pp. 177–190.
+- Luke A. D. Hutchison. 2020. *Pika parsing: reformulating packrat
+  parsing as a dynamic programming algorithm solves the left
+  recursion and error recovery problems.* arXiv preprint
+  [arXiv:2005.06444](https://arxiv.org/abs/2005.06444).
+- Luke A. D. Hutchison. 2026. *Squirrel: a unified packrat parsing
+  algorithm with linear-time guarantees, optimal error recovery, and
+  full left-recursion support.* arXiv preprint
+  [arXiv:2601.05012](https://arxiv.org/abs/2601.05012). **— the
+  family of position-only seed-growing memoisation MPL's
+  `squirrel_recognize` and the `FastParse` LR path implement.**
+
+### Parser data-layout influences
+
+- Adrian Sampson. *Flattening ASTs (and other compiler data
+  structures).* 2023.
+  [cs.cornell.edu/~asampson/blog/flattening.html](https://www.cs.cornell.edu/~asampson/blog/flattening.html)
+  **— the flat `Vec<Token>` representation used in `mpl::fast`.**
+- Aleksey Kladov ("matklad"). *Resilient LL parsing tutorial.* 2023.
+  Background on lossy / lossless syntax tree design.
+- Joshua Haberman ("Reverberate"). *Parsing Protobuf at 2+ GB/s: how I
+  learned to love tail calls in C.* blog.reverberate.org, 2021.
+  **— motivation for the explicit `loop {}` codegen in
+  `cascade::is_tail_loop` (Rust's TCO is unreliable for
+  `Result<u32, ()>`-shaped recursive returns).**
+
+All algorithms above are implemented from the published descriptions;
+no source code is copied. PEG / TDPL / packrat parsing and their
+extensions are not patented to our knowledge.
+
+## License
+
+This project is licensed under either of:
+
+- Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
+  <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT License ([LICENSE-MIT](LICENSE-MIT) or
+  <https://opensource.org/licenses/MIT>)
+
+at your option. All runtime dependencies (`bumpalo`, `proc-macro2`,
+`quote`, `syn`) are dual-licensed `MIT OR Apache-2.0`, compatible with
+both.

@@ -1,0 +1,91 @@
+// Pragmatic JSON subset for benchmarking, written in mpl single-rule form.
+// Supports: objects, arrays, strings with backslash escapes, non-negative
+// integers, `true` / `false` / `null`, and full JSON-spec whitespace
+// (space, tab, newline, carriage return).
+//
+// Top-level entry: a single value surrounded by optional whitespace.
+
+Json = WS Value1 / f
+Value1 = Value WS / f
+
+WS = WSChar WS / ()
+WSChar = { Char(' ') } () / WSChar1
+WSChar1 = { Char('\t') } () / WSChar2
+WSChar2 = { Char('\n') } () / WSChar3
+WSChar3 = { Char('\r') } () / f
+
+Value = Object () / Value2
+Value2 = Array () / Value3
+Value3 = String () / Value4
+Value4 = Number () / Value5
+Value5 = True () / Value6
+Value6 = False () / Value7
+Value7 = Null () / f
+
+True = { Str("true") } () / f
+False = { Str("false") } () / f
+Null = { Str("null") } () / f
+
+// Object: '{' WS '}' OR '{' WS Member (',' WS Member)* WS '}'
+Object = { Char('{') } ObjectInner / f
+ObjectInner = WS ObjectInner1 / f
+ObjectInner1 = ObjectClose () / ObjectMembers
+
+ObjectClose = { Char('}') } () / f
+
+ObjectMembers = Member RestMembers / f
+RestMembers = Comma1 RestMembers / WSAndClose
+WSAndClose = WS ObjectClose / f
+Comma1 = { Char(',') } CommaWS / f
+CommaWS = WS Member / f
+
+Member = String MemberRest / f
+MemberRest = WS Colon / f
+Colon = { Char(':') } ColonWS / f
+ColonWS = WS Value / f
+
+// Array: '[' WS ']' OR '[' WS Value (',' WS Value)* WS ']'
+Array = { Char('[') } ArrayInner / f
+ArrayInner = WS ArrayInner1 / f
+ArrayInner1 = ArrayClose () / ArrayValues
+
+ArrayClose = { Char(']') } () / f
+
+ArrayValues = Value RestValues / f
+RestValues = ArrayComma RestValues / WSAndArrayClose
+WSAndArrayClose = WS ArrayClose / f
+ArrayComma = { Char(',') } ArrayCommaWS / f
+ArrayCommaWS = WS Value / f
+
+// String: '"' (escape | any byte except '"' or '\\')* '"'
+String = { Char('"') } StringInner / f
+StringInner = StringChars QuoteEnd / f
+QuoteEnd = { Char('"') } () / f
+StringChars = StringChar StringChars / ()
+StringChar = Escape () / NormalChar
+Escape = { Char('\\') } EscapeChar / f
+EscapeChar = { Char('"') } () / EscapeChar1
+EscapeChar1 = { Char('\\') } () / EscapeChar2
+EscapeChar2 = { Char('/') } () / EscapeChar3
+EscapeChar3 = { Char('n') } () / EscapeChar4
+EscapeChar4 = { Char('t') } () / EscapeChar5
+EscapeChar5 = { Char('r') } () / EscapeChar6
+EscapeChar6 = { Char('b') } () / { Char('f') }
+
+// Negative lookahead: any byte that is neither '"' nor '\\'.
+NormalChar = NotQuoteBackslash ? / f
+NotQuoteBackslash = QuoteOrBackslash * / ()
+QuoteOrBackslash = { Char('"') } () / { Char('\\') }
+
+// Non-negative integer.
+Number = Digit Digits / f
+Digits = Digit Digits / ()
+Digit = { Char('0') } () / Digit1
+Digit1 = { Char('1') } () / Digit2
+Digit2 = { Char('2') } () / Digit3
+Digit3 = { Char('3') } () / Digit4
+Digit4 = { Char('4') } () / Digit5
+Digit5 = { Char('5') } () / Digit6
+Digit6 = { Char('6') } () / Digit7
+Digit7 = { Char('7') } () / Digit8
+Digit8 = { Char('8') } () / { Char('9') }

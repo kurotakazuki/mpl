@@ -6,11 +6,33 @@ members = [
   "packages/mpl-macro",
   # Examples
   "examples/paren",
+  "examples/paren_bench",
 ]
 
 [workspace.dependencies]
-mpl = { version = "0.2", path = "packages/mpl" }
-mpl-macro = { version = "0.1", path = "packages/mpl-macro" }
+mpl = { version = "0.3", path = "packages/mpl" }
+mpl-macro = { version = "0.2", path = "packages/mpl-macro" }
 proc-macro2 = "1"
 quote = "1"
 syn = "2"
+
+# Maximum-throughput build settings for benchmarks.
+#
+# `lto = "fat"` lets LLVM inline across crate boundaries (mpl-macro generated
+# code in user crates inlines into mpl::fast primitives). `codegen-units = 1`
+# gives LLVM the whole crate as a single optimisation unit. Both meaningfully
+# affect parser micro-benchmarks (typically 10–25%).
+#
+# `panic = "abort"` is intentionally NOT set: keeping unwind tables makes
+# debugging panic-on-failure in comparison parsers easier and the perf cost
+# is negligible for tight numeric loops.
+#
+# For the very last few %, set `RUSTFLAGS="-C target-cpu=native"` before
+# running `cargo bench`. Not committed because it pins binaries to the host CPU.
+[profile.bench]
+lto = "fat"
+codegen-units = 1
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

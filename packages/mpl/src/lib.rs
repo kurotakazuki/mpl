@@ -156,6 +156,7 @@
 //! To extend the difinition of MPL grammar, let * &isin; M.
 
 pub mod choices;
+pub mod fast;
 pub mod input;
 pub mod output;
 pub mod parser;

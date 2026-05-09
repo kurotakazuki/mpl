@@ -170,6 +170,12 @@ pub enum MplgVariable {
     Uppercase20,
 
     QuoteEscape,
+    QuoteEscape1,
+    QuoteEscape2,
+    QuoteEscape3,
+    QuoteEscape4,
+    QuoteEscape5,
+    QuoteEscape6,
     EndOfLine,
     Space,
 

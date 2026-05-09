@@ -22,3 +22,14 @@ use proc_macro::TokenStream;
 pub fn derive_parse(input: TokenStream) -> TokenStream {
     generator::derive_parser(input.into()).into()
 }
+
+/// Static-codegen variant of [`Parse`]. Emits one `fn` per grammar rule
+/// and inherent `fast_recognize` / `fast_parse` methods on the parser
+/// struct. The grammar file is read the same way (`#[mplg = "..."]`).
+///
+/// Uses `mpl::fast::ParserState` and the flat-token output instead of the
+/// trait-based `Parser` API.
+#[proc_macro_derive(FastParse, attributes(mplg))]
+pub fn derive_fast_parse(input: TokenStream) -> TokenStream {
+    generator::derive_fast_parser(input.into()).into()
+}

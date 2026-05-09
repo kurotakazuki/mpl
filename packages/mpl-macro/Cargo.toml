@@ -1,10 +1,10 @@
 [package]
 name = "mpl-macro"
-version = "0.1.2"
+version = "0.2.0"
 authors = ["Kazuki Kurota"]
 edition = "2021"
 license = "MIT OR Apache-2.0"
-description = "Derive parsers from MPL's one-rule grammar files."
+description = "Derive parsers from MPL's one-rule grammar files. Includes the FastParse static-codegen backend (cascade detection, first-byte dispatch, Squirrel left recursion)."
 readme = "../../README.md"
 repository = "https://github.com/kurotakazuki/mpl"
 categories = ["parsing"]

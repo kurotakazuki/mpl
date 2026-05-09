@@ -1,0 +1,28 @@
+// Pragmatic JSON subset matching json.mplg: integers only, ASCII string
+// escapes (\\n, \\t, \\", \\\\, \\/, \\b, \\f, \\r), no Unicode escapes,
+// no exponent / negative numbers.
+
+// Full JSON-spec whitespace (now matches json.mplg).
+WHITESPACE = _{ " " | "\t" | "\n" | "\r" }
+
+json = { SOI ~ value ~ EOI }
+
+value = { object | array | string | number | true_lit | false_lit | null_lit }
+
+true_lit  = { "true" }
+false_lit = { "false" }
+null_lit  = { "null" }
+
+object = { "{" ~ ( pair ~ ( "," ~ pair )* )? ~ "}" }
+pair   = { string ~ ":" ~ value }
+
+array = { "[" ~ ( value ~ ( "," ~ value )* )? ~ "]" }
+
+// Strings now match json.mplg with backslash escapes (no \\u).
+string = ${ "\"" ~ inner ~ "\"" }
+inner = @{ char* }
+char  = { escape | normal }
+escape = { "\\" ~ ( "\"" | "\\" | "/" | "n" | "t" | "r" | "b" | "f" ) }
+normal = { !("\"" | "\\") ~ ANY }
+
+number = { ASCII_DIGIT+ }

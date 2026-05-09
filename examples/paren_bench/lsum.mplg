@@ -1,0 +1,4 @@
+LSum = LSum N / N
+N = { Char('1') } () / N1
+N1 = { Char('2') } () / N2
+N2 = { Char('3') } () / f

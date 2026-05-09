@@ -148,6 +148,137 @@ fn str_parentheses() {
     }
 }
 
+/// Same grammar as `str_parentheses`, parsed via Squirrel (seed-growing
+/// left-recursion-aware packrat). On a non-left-recursive grammar this
+/// must produce identical results to `parse` and `packrat_parse`.
+#[test]
+fn str_parentheses_squirrel_matches_parse() {
+    let mut rules = HashMap::new();
+    rules.insert(
+        ParenthesesVariable::Open,
+        RightRule::from_right_rule_kind(
+            (
+                RightRuleKind::T(StrTerminal::Char('(')),
+                RightRuleKind::V(ParenthesesVariable::Parentheses),
+            ),
+            RightRuleKind::Empty,
+        ),
+    );
+    rules.insert(
+        ParenthesesVariable::Parentheses,
+        RightRule::from_right_rule_kind(
+            (
+                RightRuleKind::V(ParenthesesVariable::Open),
+                RightRuleKind::V(ParenthesesVariable::Close),
+            ),
+            RightRuleKind::Failure,
+        ),
+    );
+    rules.insert(
+        ParenthesesVariable::Close,
+        RightRule::from_right_rule_kind(
+            (
+                RightRuleKind::T(StrTerminal::Str(")")),
+                RightRuleKind::V(ParenthesesVariable::Open),
+            ),
+            RightRuleKind::Failure,
+        ),
+    );
+
+    let parser = ParenthesesParser;
+
+    for input in INPUTS {
+        let input_data = input.0;
+        let parse_result = input.1;
+        let all_of_the_span =
+            StartAndLenSpan::<u32, u16>::from_start_len(0, input_data.len() as u16);
+        let plain: ParenthesesStringResult = parser.parse(
+            input_data,
+            &rules,
+            &ParenthesesVariable::Open,
+            &all_of_the_span,
+        );
+        let squirrel: ParenthesesStringResult = parser.squirrel_parse(
+            input_data,
+            &rules,
+            &ParenthesesVariable::Open,
+            &all_of_the_span,
+        );
+
+        match parse_result {
+            ParseResult::Ok => assert!(squirrel.is_ok()),
+            ParseResult::Err => assert!(squirrel.is_err()),
+        }
+        assert_eq!(plain.is_ok(), squirrel.is_ok(), "input = {:?}", input_data);
+    }
+}
+
+/// Same grammar as `str_parentheses`, parsed via the Packrat-memoized entry
+/// point. Both code paths must agree on every input.
+#[test]
+fn str_parentheses_packrat_matches_parse() {
+    let mut rules = HashMap::new();
+
+    rules.insert(
+        ParenthesesVariable::Open,
+        RightRule::from_right_rule_kind(
+            (
+                RightRuleKind::T(StrTerminal::Char('(')),
+                RightRuleKind::V(ParenthesesVariable::Parentheses),
+            ),
+            RightRuleKind::Empty,
+        ),
+    );
+    rules.insert(
+        ParenthesesVariable::Parentheses,
+        RightRule::from_right_rule_kind(
+            (
+                RightRuleKind::V(ParenthesesVariable::Open),
+                RightRuleKind::V(ParenthesesVariable::Close),
+            ),
+            RightRuleKind::Failure,
+        ),
+    );
+    rules.insert(
+        ParenthesesVariable::Close,
+        RightRule::from_right_rule_kind(
+            (
+                RightRuleKind::T(StrTerminal::Str(")")),
+                RightRuleKind::V(ParenthesesVariable::Open),
+            ),
+            RightRuleKind::Failure,
+        ),
+    );
+
+    let parser = ParenthesesParser;
+
+    for input in INPUTS {
+        let input_data = input.0;
+        let parse_result = input.1;
+        let all_of_the_span =
+            StartAndLenSpan::<u32, u16>::from_start_len(0, input_data.len() as u16);
+
+        let plain: ParenthesesStringResult = parser.parse(
+            input_data,
+            &rules,
+            &ParenthesesVariable::Open,
+            &all_of_the_span,
+        );
+        let packrat: ParenthesesStringResult = parser.packrat_parse(
+            input_data,
+            &rules,
+            &ParenthesesVariable::Open,
+            &all_of_the_span,
+        );
+
+        match parse_result {
+            ParseResult::Ok => assert!(packrat.is_ok()),
+            ParseResult::Err => assert!(packrat.is_err()),
+        }
+        assert_eq!(plain, packrat, "input = {:?}", input_data);
+    }
+}
+
 /// ```
 /// Open = '(' Parentheses / ()
 /// Parentheses = Open Close / f

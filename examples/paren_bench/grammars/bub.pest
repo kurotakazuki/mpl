@@ -1,0 +1,30 @@
+// Equivalent BubFns grammar for pest (PEG ordered choice).
+//
+// Float must come before integer so a leading "1.5" is not consumed as "1".
+
+bubfns = { bubfn ~ (" " ~ bubfn)* }
+bubfn  = { sum ~ " " ~ sum ~ " " ~ sum ~ " " ~ or_or_expr ~ " " ~ sum }
+
+or_or_expr      = { and_and_expr ~ ("||" ~ or_or_expr)? }
+and_and_expr    = { comparison_expr ~ ("&&" ~ and_and_expr)? }
+comparison_expr = { sum ~ comparison ~ sum }
+comparison      = { "==" | "!=" | ">=" | "<=" | ">" | "<" }
+
+sum            = { term ~ (plus_or_minus ~ term)* }
+plus_or_minus  = { "+" | "-" }
+term           = { factor ~ (star_or_slash ~ factor)* }
+star_or_slash  = { "*" | "/" }
+factor         = { plus_or_minus ~ factor | power }
+power          = { atom ~ ("^" ~ factor)? }
+
+atom = { expr_in_parens | float_literal | integer_literal | function | variable | constant }
+
+expr_in_parens   = { "(" ~ sum ~ ")" }
+function         = { ("sin" | "cos" | "tan" | "ln" | "lg") ~ factor }
+variable         = { "X" | "Y" | "Z" | "x" | "y" | "z" | "N" | "n" | "F" | "S" }
+constant         = { "PI" | "E" }
+integer_literal  = { dec_literal }
+float_literal    = { dec_literal ~ "." ~ dec_literal }
+dec_literal      = { ASCII_DIGIT+ }
+
+entry = { SOI ~ bubfns ~ EOI }
