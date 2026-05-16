@@ -12,7 +12,7 @@ pest_derive = "2"
 peg = "0.8"
 winnow = "0.7"
 nom = "8"
-chumsky = "0.10"
+chumsky = "0.13"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
