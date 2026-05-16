@@ -10,7 +10,7 @@ mpl-macro.workspace = true
 pest = "2"
 pest_derive = "2"
 peg = "0.8"
-winnow = "0.7"
+winnow = "1.0"
 nom = "8"
 chumsky = "0.10"
 serde = { version = "1", features = ["derive"] }
