@@ -4,8 +4,8 @@
 //!
 //! 1. `paren` — the minimal recursive parentheses grammar (no backtracking).
 //! 2. `bub`   — an arithmetic/comparison expression grammar with realistic
-//!              backtracking (e.g. `OrOrExpr`, `AndAndExpr`, `Atom` re-evaluate
-//!              the same sub-rule at the same position when alternatives fail).
+//!    backtracking (e.g. `OrOrExpr`, `AndAndExpr`, `Atom` re-evaluate
+//!    the same sub-rule at the same position when alternatives fail).
 
 use std::collections::HashMap;
 
@@ -137,6 +137,11 @@ pub mod mpl_fast_gen {
 pub mod mpl_fast_paren {
     use mpl::fast::{kind, ParserState, Token};
 
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    pub enum ParseError {
+        ParseFailed,
+    }
+
     // User-grammar variable ids. Picked sequentially from kind::USER_BASE.
     pub const KIND_OPEN: u32 = kind::USER_BASE;
     pub const KIND_PARENTHESES: u32 = kind::USER_BASE + 1;
@@ -236,11 +241,11 @@ pub mod mpl_fast_paren {
     }
 
     /// Build the full token buffer.
-    pub fn parse(input: &str) -> Result<Vec<Token>, ()> {
+    pub fn parse(input: &str) -> Result<Vec<Token>, ParseError> {
         let mut state = ParserState::new(input.as_bytes());
         match parse_open::<true>(&mut state, 0) {
             Ok(end) if end as usize == input.len() => Ok(state.tokens),
-            _ => Err(()),
+            _ => Err(ParseError::ParseFailed),
         }
     }
 
