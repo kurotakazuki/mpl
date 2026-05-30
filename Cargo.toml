@@ -10,11 +10,11 @@ members = [
 ]
 
 [workspace.dependencies]
-mpl = { version = "0.3", path = "packages/mpl" }
-mpl-macro = { version = "0.2", path = "packages/mpl-macro" }
-proc-macro2 = "1"
-quote = "1"
-syn = "2"
+mpl = { version = "0.3.1", path = "packages/mpl" }
+mpl-macro = { version = "0.2.1", path = "packages/mpl-macro" }
+proc-macro2 = "1.0.106"
+quote = "1.0.45"
+syn = "2.0.117"
 
 # Maximum-throughput build settings for benchmarks.
 #

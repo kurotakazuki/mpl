@@ -61,10 +61,7 @@ pub fn mpl_rules() -> HashMap<ParenVariable, RightRule<StrTerminal<'static>, Par
     );
     rules.insert(
         Close,
-        RightRule::from_right_rule_kind(
-            (K::T(StrTerminal::Str(")")), K::V(Open)),
-            K::Failure,
-        ),
+        RightRule::from_right_rule_kind((K::T(StrTerminal::Str(")")), K::V(Open)), K::Failure),
     );
     rules
 }
@@ -147,12 +144,13 @@ pub mod mpl_fast_paren {
 
     /// `Open = '(' Parentheses / ()`
     #[inline]
-    fn parse_open<const EMIT: bool>(
-        state: &mut ParserState<'_>,
-        pos: u32,
-    ) -> Result<u32, ()> {
+    fn parse_open<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
         let cp = if EMIT { state.checkpoint() } else { 0 };
-        let start_idx = if EMIT { state.push_start(KIND_OPEN, pos) } else { 0 };
+        let start_idx = if EMIT {
+            state.push_start(KIND_OPEN, pos)
+        } else {
+            0
+        };
 
         // First choice: '(' Parentheses
         if (pos as usize) < state.input.len() && state.input[pos as usize] == b'(' {
@@ -186,7 +184,11 @@ pub mod mpl_fast_paren {
         pos: u32,
     ) -> Result<u32, ()> {
         let cp = if EMIT { state.checkpoint() } else { 0 };
-        let start_idx = if EMIT { state.push_start(KIND_PARENTHESES, pos) } else { 0 };
+        let start_idx = if EMIT {
+            state.push_start(KIND_PARENTHESES, pos)
+        } else {
+            0
+        };
 
         if let Ok(end_open) = parse_open::<EMIT>(state, pos) {
             if let Ok(end_close) = parse_close::<EMIT>(state, end_open) {
@@ -206,12 +208,13 @@ pub mod mpl_fast_paren {
 
     /// `Close = ')' Open / f`
     #[inline]
-    fn parse_close<const EMIT: bool>(
-        state: &mut ParserState<'_>,
-        pos: u32,
-    ) -> Result<u32, ()> {
+    fn parse_close<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
         let cp = if EMIT { state.checkpoint() } else { 0 };
-        let start_idx = if EMIT { state.push_start(KIND_CLOSE, pos) } else { 0 };
+        let start_idx = if EMIT {
+            state.push_start(KIND_CLOSE, pos)
+        } else {
+            0
+        };
 
         if (pos as usize) < state.input.len() && state.input[pos as usize] == b')' {
             if EMIT {
@@ -357,7 +360,11 @@ pub mod chumsky_paren {
         recursive(|open| {
             // open = '(' open ')' open / ε
             choice((
-                just('(').ignore_then(open.clone()).then_ignore(just(')')).then(open).ignored(),
+                just('(')
+                    .ignore_then(open.clone())
+                    .then_ignore(just(')'))
+                    .then(open)
+                    .ignored(),
                 empty(),
             ))
         })
@@ -527,7 +534,11 @@ mod tests {
         let rules = mpl_rules();
 
         for &(input, expected) in PAREN_CASES {
-            assert_eq!(mpl_parse(&parser, &rules, input).is_ok(), expected, "mpl: {input:?}");
+            assert_eq!(
+                mpl_parse(&parser, &rules, input).is_ok(),
+                expected,
+                "mpl: {input:?}"
+            );
             assert_eq!(
                 mpl_packrat_parse(&parser, &rules, input).is_ok(),
                 expected,

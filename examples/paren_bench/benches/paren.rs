@@ -1,6 +1,7 @@
+use std::hint::black_box;
 use std::time::Duration;
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use paren_bench::{
     bub, bub_input, chumsky_paren, flat, json, lsum, mpl_fast_bub, mpl_fast_gen, mpl_fast_paren,
     mpl_packrat_parse, mpl_parse, mpl_rules, mpl_squirrel_parse, nested, nom_paren, peg_bub,
@@ -51,12 +52,16 @@ fn bench_bub(c: &mut Criterion) {
             },
         );
 
-        group.bench_with_input(BenchmarkId::new("mpl-fast-gen", label), input, |b, input| {
-            let p = mpl_fast_gen::BubFastParser;
-            b.iter(|| {
-                let _ = p.fast_recognize(black_box(input.as_bytes()));
-            });
-        });
+        group.bench_with_input(
+            BenchmarkId::new("mpl-fast-gen", label),
+            input,
+            |b, input| {
+                let p = mpl_fast_gen::BubFastParser;
+                b.iter(|| {
+                    let _ = p.fast_recognize(black_box(input.as_bytes()));
+                });
+            },
+        );
 
         group.bench_with_input(
             BenchmarkId::new("mpl-fast-gen-check", label),
@@ -204,11 +209,15 @@ fn bench_lsum(c: &mut Criterion) {
     for (label, input) in &inputs {
         group.throughput(Throughput::Bytes(input.len() as u64));
 
-        group.bench_with_input(BenchmarkId::new("mpl-squirrel", label), input, |b, input| {
-            b.iter(|| {
-                let _ = lsum::squirrel_parse(black_box(input.as_str()));
-            });
-        });
+        group.bench_with_input(
+            BenchmarkId::new("mpl-squirrel", label),
+            input,
+            |b, input| {
+                b.iter(|| {
+                    let _ = lsum::squirrel_parse(black_box(input.as_str()));
+                });
+            },
+        );
 
         // Recognition-only Squirrel: position-only memo, no AST clone.
         // Apples-to-apples with peg's `#[cache_left_rec]` returning ().
@@ -236,11 +245,15 @@ fn bench_lsum(c: &mut Criterion) {
             },
         );
 
-        group.bench_with_input(BenchmarkId::new("peg-cache-lr", label), input, |b, input| {
-            b.iter(|| {
-                let _ = lsum::peg_lsum::parse(black_box(input.as_str()));
-            });
-        });
+        group.bench_with_input(
+            BenchmarkId::new("peg-cache-lr", label),
+            input,
+            |b, input| {
+                b.iter(|| {
+                    let _ = lsum::peg_lsum::parse(black_box(input.as_str()));
+                });
+            },
+        );
     }
 
     group.finish();
@@ -252,10 +265,8 @@ fn bench_squirrel_overhead(c: &mut Criterion) {
     let parser = MplParenParser;
     let rules = mpl_rules();
 
-    let inputs: Vec<(&str, String)> = vec![
-        ("nested-128", nested(128)),
-        ("nested-1024", nested(1024)),
-    ];
+    let inputs: Vec<(&str, String)> =
+        vec![("nested-128", nested(128)), ("nested-1024", nested(1024))];
 
     let mut group = c.benchmark_group("parens-non-lr-squirrel");
 
@@ -274,11 +285,15 @@ fn bench_squirrel_overhead(c: &mut Criterion) {
             });
         });
 
-        group.bench_with_input(BenchmarkId::new("mpl-squirrel", label), input, |b, input| {
-            b.iter(|| {
-                let _ = mpl_squirrel_parse(&parser, &rules, black_box(input.as_str()));
-            });
-        });
+        group.bench_with_input(
+            BenchmarkId::new("mpl-squirrel", label),
+            input,
+            |b, input| {
+                b.iter(|| {
+                    let _ = mpl_squirrel_parse(&parser, &rules, black_box(input.as_str()));
+                });
+            },
+        );
     }
 
     group.finish();
@@ -311,21 +326,29 @@ fn bench_json(c: &mut Criterion) {
 
         // Tier 1 — recognition only (CheckState, no tokens). Apples-to-
         // apples with peg's `Result<(), _>`-returning grammar.
-        group.bench_with_input(BenchmarkId::new("mpl-fast-gen-recognize", label), input, |b, input| {
-            let p = mpl_fast_gen::JsonFastParser;
-            b.iter(|| {
-                let _ = p.fast_recognize_only(black_box(input.as_bytes()));
-            });
-        });
+        group.bench_with_input(
+            BenchmarkId::new("mpl-fast-gen-recognize", label),
+            input,
+            |b, input| {
+                let p = mpl_fast_gen::JsonFastParser;
+                b.iter(|| {
+                    let _ = p.fast_recognize_only(black_box(input.as_bytes()));
+                });
+            },
+        );
 
         // Tier 2 — flat token buffer (`Vec<Token>`). Apples-to-apples
         // with pest's Pair queue (`Vec<QueueableToken>`).
-        group.bench_with_input(BenchmarkId::new("mpl-fast-gen-tokens", label), input, |b, input| {
-            let p = mpl_fast_gen::JsonFastParser;
-            b.iter(|| {
-                let _ = p.fast_parse(black_box(input.as_bytes()));
-            });
-        });
+        group.bench_with_input(
+            BenchmarkId::new("mpl-fast-gen-tokens", label),
+            input,
+            |b, input| {
+                let p = mpl_fast_gen::JsonFastParser;
+                b.iter(|| {
+                    let _ = p.fast_parse(black_box(input.as_bytes()));
+                });
+            },
+        );
 
         group.bench_with_input(BenchmarkId::new("pest", label), input, |b, input| {
             b.iter(|| {

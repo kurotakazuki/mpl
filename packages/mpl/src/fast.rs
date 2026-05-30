@@ -201,7 +201,11 @@ impl<'a> ParserState<'a> {
 
     #[inline(always)]
     pub fn push_end(&mut self, kind: u32, pos: u32, start_idx: u32) {
-        self.push_safe(Token::End { kind, pos, start_idx });
+        self.push_safe(Token::End {
+            kind,
+            pos,
+            start_idx,
+        });
     }
 
     #[inline(always)]
@@ -434,11 +438,7 @@ fn node_view_at<'a>(tokens: &'a [Token], input: &'a [u8], idx: usize) -> Option<
                 end_idx: e,
             }))
         }
-        Token::Leaf { .. } => Some(NodeView::Leaf(Leaf {
-            tokens,
-            input,
-            idx,
-        })),
+        Token::Leaf { .. } => Some(NodeView::Leaf(Leaf { tokens, input, idx })),
         Token::End { .. } => None,
     }
 }
@@ -536,11 +536,17 @@ pub trait ParseState {
 
 impl<'a> ParseState for ParserState<'a> {
     #[inline(always)]
-    fn input(&self) -> &[u8] { self.input }
+    fn input(&self) -> &[u8] {
+        self.input
+    }
     #[inline(always)]
-    fn checkpoint(&self) -> usize { ParserState::checkpoint(self) }
+    fn checkpoint(&self) -> usize {
+        ParserState::checkpoint(self)
+    }
     #[inline(always)]
-    fn truncate(&mut self, cp: usize) { ParserState::truncate(self, cp) }
+    fn truncate(&mut self, cp: usize) {
+        ParserState::truncate(self, cp)
+    }
     #[inline(always)]
     fn push_start(&mut self, kind: u32, pos: u32) -> u32 {
         ParserState::push_start(self, kind, pos)
@@ -594,13 +600,19 @@ impl<'a> CheckState<'a> {
 
 impl<'a> ParseState for CheckState<'a> {
     #[inline(always)]
-    fn input(&self) -> &[u8] { self.input }
+    fn input(&self) -> &[u8] {
+        self.input
+    }
     #[inline(always)]
-    fn checkpoint(&self) -> usize { 0 }
+    fn checkpoint(&self) -> usize {
+        0
+    }
     #[inline(always)]
     fn truncate(&mut self, _cp: usize) {}
     #[inline(always)]
-    fn push_start(&mut self, _kind: u32, _pos: u32) -> u32 { 0 }
+    fn push_start(&mut self, _kind: u32, _pos: u32) -> u32 {
+        0
+    }
     #[inline(always)]
     fn push_end(&mut self, _kind: u32, _pos: u32, _start_idx: u32) {}
     #[inline(always)]
@@ -678,12 +690,28 @@ mod tests {
     fn ast_view_walks_a_simple_tree() {
         // Hand-build a buffer for: `Root [Leaf 'x', Pair Inner [Leaf 'y']]`.
         let tokens = vec![
-            Token::Start { kind: 1, pos: 0 },         // Root
-            Token::Leaf { kind: 100, start: 0, end: 1 }, // 'x'
-            Token::Start { kind: 2, pos: 1 },         // Inner
-            Token::Leaf { kind: 100, start: 1, end: 2 }, // 'y'
-            Token::End { kind: 2, pos: 2, start_idx: 2 },
-            Token::End { kind: 1, pos: 2, start_idx: 0 },
+            Token::Start { kind: 1, pos: 0 }, // Root
+            Token::Leaf {
+                kind: 100,
+                start: 0,
+                end: 1,
+            }, // 'x'
+            Token::Start { kind: 2, pos: 1 }, // Inner
+            Token::Leaf {
+                kind: 100,
+                start: 1,
+                end: 2,
+            }, // 'y'
+            Token::End {
+                kind: 2,
+                pos: 2,
+                start_idx: 2,
+            },
+            Token::End {
+                kind: 1,
+                pos: 2,
+                start_idx: 0,
+            },
         ];
         let input = b"xy";
         let tree = ParseTree::new(&tokens, input);

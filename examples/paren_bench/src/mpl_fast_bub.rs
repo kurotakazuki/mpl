@@ -123,11 +123,7 @@ pub mod var {
 // =========================================================================
 
 #[inline(always)]
-fn match_char_emit<const EMIT: bool>(
-    state: &mut ParserState<'_>,
-    pos: u32,
-    c: u8,
-) -> Option<u32> {
+fn match_char_emit<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32, c: u8) -> Option<u32> {
     let p = pos as usize;
     if p < state.input.len() && state.input[p] == c {
         if EMIT {
@@ -176,12 +172,13 @@ fn match_empty_emit<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> 
 macro_rules! rule_seq_vv {
     ($name:ident, $kind:expr, $first:ident, $second:ident) => {
         #[inline(always)]
-        fn $name<const EMIT: bool>(
-            state: &mut ParserState<'_>,
-            pos: u32,
-        ) -> Result<u32, ()> {
+        fn $name<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
             let cp = if EMIT { state.checkpoint() } else { 0 };
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Ok(end_b) = $first::<EMIT>(state, pos) {
                 if let Ok(end_c) = $second::<EMIT>(state, end_b) {
                     if EMIT {
@@ -202,12 +199,13 @@ macro_rules! rule_seq_vv {
 macro_rules! rule_seq_vv_or_v {
     ($name:ident, $kind:expr, $first:ident, $second:ident, $alt:ident) => {
         #[inline(always)]
-        fn $name<const EMIT: bool>(
-            state: &mut ParserState<'_>,
-            pos: u32,
-        ) -> Result<u32, ()> {
+        fn $name<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
             let cp = if EMIT { state.checkpoint() } else { 0 };
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Ok(end_b) = $first::<EMIT>(state, pos) {
                 if let Ok(end_c) = $second::<EMIT>(state, end_b) {
                     if EMIT {
@@ -220,7 +218,11 @@ macro_rules! rule_seq_vv_or_v {
                 state.truncate(cp);
             }
             // Second choice: variable Z, wrapped
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Ok(end) = $alt::<EMIT>(state, pos) {
                 if EMIT {
                     state.push_end($kind, end, s);
@@ -239,12 +241,13 @@ macro_rules! rule_seq_vv_or_v {
 macro_rules! rule_seq_vv_or_empty {
     ($name:ident, $kind:expr, $first:ident, $second:ident) => {
         #[inline(always)]
-        fn $name<const EMIT: bool>(
-            state: &mut ParserState<'_>,
-            pos: u32,
-        ) -> Result<u32, ()> {
+        fn $name<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
             let cp = if EMIT { state.checkpoint() } else { 0 };
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Ok(end_b) = $first::<EMIT>(state, pos) {
                 if let Ok(end_c) = $second::<EMIT>(state, end_b) {
                     if EMIT {
@@ -265,12 +268,13 @@ macro_rules! rule_seq_vv_or_empty {
 macro_rules! rule_cascade {
     ($name:ident, $kind:expr, $first:ident, $alt:ident) => {
         #[inline(always)]
-        fn $name<const EMIT: bool>(
-            state: &mut ParserState<'_>,
-            pos: u32,
-        ) -> Result<u32, ()> {
+        fn $name<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
             let cp = if EMIT { state.checkpoint() } else { 0 };
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Ok(end) = $first::<EMIT>(state, pos) {
                 let _ = match_empty_emit::<EMIT>(state, end);
                 if EMIT {
@@ -282,7 +286,11 @@ macro_rules! rule_cascade {
                 state.truncate(cp);
             }
             // Second choice: variable Y, wrapped
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Ok(end) = $alt::<EMIT>(state, pos) {
                 if EMIT {
                     state.push_end($kind, end, s);
@@ -301,12 +309,13 @@ macro_rules! rule_cascade {
 macro_rules! rule_term_char {
     ($name:ident, $kind:expr, $c:expr) => {
         #[inline(always)]
-        fn $name<const EMIT: bool>(
-            state: &mut ParserState<'_>,
-            pos: u32,
-        ) -> Result<u32, ()> {
+        fn $name<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
             let cp = if EMIT { state.checkpoint() } else { 0 };
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Some(end) = match_char_emit::<EMIT>(state, pos, $c) {
                 let _ = match_empty_emit::<EMIT>(state, end);
                 if EMIT {
@@ -326,12 +335,13 @@ macro_rules! rule_term_char {
 macro_rules! rule_term_str {
     ($name:ident, $kind:expr, $s:expr) => {
         #[inline(always)]
-        fn $name<const EMIT: bool>(
-            state: &mut ParserState<'_>,
-            pos: u32,
-        ) -> Result<u32, ()> {
+        fn $name<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
             let cp = if EMIT { state.checkpoint() } else { 0 };
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Some(end) = match_str_emit::<EMIT>(state, pos, $s) {
                 let _ = match_empty_emit::<EMIT>(state, end);
                 if EMIT {
@@ -352,7 +362,12 @@ macro_rules! rule_term_str {
 // =========================================================================
 
 // `BubFns = BubFn ZeroOrMoreBubFns / f`
-rule_seq_vv!(parse_bub_fns, var::BUBFNS, parse_bub_fn, parse_zero_or_more_bub_fns);
+rule_seq_vv!(
+    parse_bub_fns,
+    var::BUBFNS,
+    parse_bub_fn,
+    parse_zero_or_more_bub_fns
+);
 
 // `ZeroOrMoreBubFns = SpaceAndBubFn ZeroOrMoreBubFns / ()`
 rule_seq_vv_or_empty!(
@@ -363,22 +378,48 @@ rule_seq_vv_or_empty!(
 );
 
 // `SpaceAndBubFn = Space BubFn / f`
-rule_seq_vv!(parse_space_and_bub_fn, var::SPACE_AND_BUB_FN, parse_space, parse_bub_fn);
+rule_seq_vv!(
+    parse_space_and_bub_fn,
+    var::SPACE_AND_BUB_FN,
+    parse_space,
+    parse_bub_fn
+);
 
 // `BubFn = SumAndSpace BubFn1 / f`
-rule_seq_vv!(parse_bub_fn, var::BUB_FN, parse_sum_and_space, parse_bub_fn1);
-rule_seq_vv!(parse_bub_fn1, var::BUB_FN1, parse_sum_and_space, parse_bub_fn2);
-rule_seq_vv!(parse_bub_fn2, var::BUB_FN2, parse_sum_and_space, parse_bub_fn3);
-rule_seq_vv!(parse_bub_fn3, var::BUB_FN3, parse_or_or_expr_and_space, parse_bub_fn4);
+rule_seq_vv!(
+    parse_bub_fn,
+    var::BUB_FN,
+    parse_sum_and_space,
+    parse_bub_fn1
+);
+rule_seq_vv!(
+    parse_bub_fn1,
+    var::BUB_FN1,
+    parse_sum_and_space,
+    parse_bub_fn2
+);
+rule_seq_vv!(
+    parse_bub_fn2,
+    var::BUB_FN2,
+    parse_sum_and_space,
+    parse_bub_fn3
+);
+rule_seq_vv!(
+    parse_bub_fn3,
+    var::BUB_FN3,
+    parse_or_or_expr_and_space,
+    parse_bub_fn4
+);
 
 // `BubFn4 = Sum () / f`
 #[inline(always)]
-fn parse_bub_fn4<const EMIT: bool>(
-    state: &mut ParserState<'_>,
-    pos: u32,
-) -> Result<u32, ()> {
+fn parse_bub_fn4<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::BUB_FN4, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::BUB_FN4, pos)
+    } else {
+        0
+    };
     if let Ok(end) = parse_sum::<EMIT>(state, pos) {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {
@@ -393,10 +434,20 @@ fn parse_bub_fn4<const EMIT: bool>(
 }
 
 // `SumAndSpace = Sum Space / f`
-rule_seq_vv!(parse_sum_and_space, var::SUM_AND_SPACE, parse_sum, parse_space);
+rule_seq_vv!(
+    parse_sum_and_space,
+    var::SUM_AND_SPACE,
+    parse_sum,
+    parse_space
+);
 
 // `OrOrExprAndSpace = OrOrExpr Space / f`
-rule_seq_vv!(parse_or_or_expr_and_space, var::OR_OR_EXPR_AND_SPACE, parse_or_or_expr, parse_space);
+rule_seq_vv!(
+    parse_or_or_expr_and_space,
+    var::OR_OR_EXPR_AND_SPACE,
+    parse_or_or_expr,
+    parse_space
+);
 
 // =========================================================================
 // OrOr / AndAnd / Comparison
@@ -412,7 +463,12 @@ rule_seq_vv_or_v!(
 );
 
 // `OrOrExpr1 = OrOr OrOrExpr / f`
-rule_seq_vv!(parse_or_or_expr1, var::OR_OR_EXPR1, parse_or_or, parse_or_or_expr);
+rule_seq_vv!(
+    parse_or_or_expr1,
+    var::OR_OR_EXPR1,
+    parse_or_or,
+    parse_or_or_expr
+);
 
 // `OrOr = { Str("||") } () / f`
 rule_term_str!(parse_or_or, var::OR_OR, b"||");
@@ -427,32 +483,73 @@ rule_seq_vv_or_v!(
 );
 
 // `AndAndExpr1 = AndAnd AndAndExpr / f`
-rule_seq_vv!(parse_and_and_expr1, var::AND_AND_EXPR1, parse_and_and, parse_and_and_expr);
+rule_seq_vv!(
+    parse_and_and_expr1,
+    var::AND_AND_EXPR1,
+    parse_and_and,
+    parse_and_and_expr
+);
 
 // `AndAnd = { Str("&&") } () / f`
 rule_term_str!(parse_and_and, var::AND_AND, b"&&");
 
 // `ComparisonExpr = Sum ComparisonExpr1 / f`
-rule_seq_vv!(parse_comparison_expr, var::COMPARISON_EXPR, parse_sum, parse_comparison_expr1);
+rule_seq_vv!(
+    parse_comparison_expr,
+    var::COMPARISON_EXPR,
+    parse_sum,
+    parse_comparison_expr1
+);
 
 // `ComparisonExpr1 = Comparison Sum / f`
-rule_seq_vv!(parse_comparison_expr1, var::COMPARISON_EXPR1, parse_comparison, parse_sum);
+rule_seq_vv!(
+    parse_comparison_expr1,
+    var::COMPARISON_EXPR1,
+    parse_comparison,
+    parse_sum
+);
 
 // `Comparison = EqEq () / Comparison1` (cascade)
-rule_cascade!(parse_comparison, var::COMPARISON, parse_eq_eq, parse_comparison1);
-rule_cascade!(parse_comparison1, var::COMPARISON1, parse_ne, parse_comparison2);
-rule_cascade!(parse_comparison2, var::COMPARISON2, parse_ge, parse_comparison3);
-rule_cascade!(parse_comparison3, var::COMPARISON3, parse_le, parse_comparison4);
-rule_cascade!(parse_comparison4, var::COMPARISON4, parse_gt, parse_comparison5);
+rule_cascade!(
+    parse_comparison,
+    var::COMPARISON,
+    parse_eq_eq,
+    parse_comparison1
+);
+rule_cascade!(
+    parse_comparison1,
+    var::COMPARISON1,
+    parse_ne,
+    parse_comparison2
+);
+rule_cascade!(
+    parse_comparison2,
+    var::COMPARISON2,
+    parse_ge,
+    parse_comparison3
+);
+rule_cascade!(
+    parse_comparison3,
+    var::COMPARISON3,
+    parse_le,
+    parse_comparison4
+);
+rule_cascade!(
+    parse_comparison4,
+    var::COMPARISON4,
+    parse_gt,
+    parse_comparison5
+);
 
 // `Comparison5 = Lt () / f` — last in cascade, no fallback variable
 #[inline(always)]
-fn parse_comparison5<const EMIT: bool>(
-    state: &mut ParserState<'_>,
-    pos: u32,
-) -> Result<u32, ()> {
+fn parse_comparison5<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::COMPARISON5, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::COMPARISON5, pos)
+    } else {
+        0
+    };
     if let Ok(end) = parse_lt::<EMIT>(state, pos) {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {
@@ -478,7 +575,12 @@ rule_term_char!(parse_lt, var::LT, b'<');
 // =========================================================================
 
 // `Sum = Term ZeroOrMorePlusOrMinusAndTerms / f`
-rule_seq_vv!(parse_sum, var::SUM, parse_term, parse_zero_or_more_plus_or_minus_and_terms);
+rule_seq_vv!(
+    parse_sum,
+    var::SUM,
+    parse_term,
+    parse_zero_or_more_plus_or_minus_and_terms
+);
 
 // `ZeroOrMorePlusOrMinusAndTerms = PlusOrMinusAndTerm ZeroOrMorePlusOrMinusAndTerms / ()`
 rule_seq_vv_or_empty!(
@@ -489,10 +591,20 @@ rule_seq_vv_or_empty!(
 );
 
 // `PlusOrMinusAndTerm = PlusOrMinus Term / f`
-rule_seq_vv!(parse_plus_or_minus_and_term, var::PLUS_OR_MINUS_AND_TERM, parse_plus_or_minus, parse_term);
+rule_seq_vv!(
+    parse_plus_or_minus_and_term,
+    var::PLUS_OR_MINUS_AND_TERM,
+    parse_plus_or_minus,
+    parse_term
+);
 
 // `Term = Factor ZeroOrMoreStarOrSlashAndFactors / f`
-rule_seq_vv!(parse_term, var::TERM, parse_factor, parse_zero_or_more_star_or_slash_and_factors);
+rule_seq_vv!(
+    parse_term,
+    var::TERM,
+    parse_factor,
+    parse_zero_or_more_star_or_slash_and_factors
+);
 
 // `ZeroOrMoreStarOrSlashAndFactors = StarOrSlashAndFactor ZeroOrMoreStarOrSlashAndFactors / ()`
 rule_seq_vv_or_empty!(
@@ -503,13 +615,30 @@ rule_seq_vv_or_empty!(
 );
 
 // `StarOrSlashAndFactor = StarOrSlash Factor / f`
-rule_seq_vv!(parse_star_or_slash_and_factor, var::STAR_OR_SLASH_AND_FACTOR, parse_star_or_slash, parse_factor);
+rule_seq_vv!(
+    parse_star_or_slash_and_factor,
+    var::STAR_OR_SLASH_AND_FACTOR,
+    parse_star_or_slash,
+    parse_factor
+);
 
 // `Factor = PlusOrMinus Factor / Power` (re-evaluation pattern)
-rule_seq_vv_or_v!(parse_factor, var::FACTOR, parse_plus_or_minus, parse_factor, parse_power);
+rule_seq_vv_or_v!(
+    parse_factor,
+    var::FACTOR,
+    parse_plus_or_minus,
+    parse_factor,
+    parse_power
+);
 
 // `Power = Atom PowerAndFactor / Atom` (re-evaluation)
-rule_seq_vv_or_v!(parse_power, var::POWER, parse_atom, parse_power_and_factor, parse_atom);
+rule_seq_vv_or_v!(
+    parse_power,
+    var::POWER,
+    parse_atom,
+    parse_power_and_factor,
+    parse_atom
+);
 
 // `PowerAndFactor = { Char('^') } Factor / f`
 #[inline(always)]
@@ -518,7 +647,11 @@ fn parse_power_and_factor<const EMIT: bool>(
     pos: u32,
 ) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::POWER_AND_FACTOR, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::POWER_AND_FACTOR, pos)
+    } else {
+        0
+    };
     if let Some(end_b) = match_char_emit::<EMIT>(state, pos, b'^') {
         if let Ok(end_c) = parse_factor::<EMIT>(state, end_b) {
             if EMIT {
@@ -537,7 +670,12 @@ fn parse_power_and_factor<const EMIT: bool>(
 // Atom (cascade)
 // =========================================================================
 
-rule_cascade!(parse_atom, var::ATOM, parse_expr_in_parentheses, parse_atom1);
+rule_cascade!(
+    parse_atom,
+    var::ATOM,
+    parse_expr_in_parentheses,
+    parse_atom1
+);
 rule_cascade!(parse_atom1, var::ATOM1, parse_float_literal, parse_atom2);
 rule_cascade!(parse_atom2, var::ATOM2, parse_integer_literal, parse_atom3);
 rule_cascade!(parse_atom3, var::ATOM3, parse_function, parse_atom4);
@@ -545,12 +683,13 @@ rule_cascade!(parse_atom4, var::ATOM4, parse_variable, parse_atom5);
 
 // `Atom5 = Constant () / f` — last in cascade
 #[inline(always)]
-fn parse_atom5<const EMIT: bool>(
-    state: &mut ParserState<'_>,
-    pos: u32,
-) -> Result<u32, ()> {
+fn parse_atom5<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::ATOM5, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::ATOM5, pos)
+    } else {
+        0
+    };
     if let Ok(end) = parse_constant::<EMIT>(state, pos) {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {
@@ -568,24 +707,70 @@ fn parse_atom5<const EMIT: bool>(
 // Variable (cascade)
 // =========================================================================
 
-rule_cascade!(parse_variable, var::VARIABLE, parse_uppercase_x, parse_variable1);
-rule_cascade!(parse_variable1, var::VARIABLE1, parse_uppercase_y, parse_variable2);
-rule_cascade!(parse_variable2, var::VARIABLE2, parse_uppercase_z, parse_variable3);
-rule_cascade!(parse_variable3, var::VARIABLE3, parse_lowercase_x, parse_variable4);
-rule_cascade!(parse_variable4, var::VARIABLE4, parse_lowercase_y, parse_variable5);
-rule_cascade!(parse_variable5, var::VARIABLE5, parse_lowercase_z, parse_variable6);
-rule_cascade!(parse_variable6, var::VARIABLE6, parse_uppercase_n, parse_variable7);
-rule_cascade!(parse_variable7, var::VARIABLE7, parse_lowercase_n, parse_variable8);
-rule_cascade!(parse_variable8, var::VARIABLE8, parse_uppercase_f, parse_variable9);
+rule_cascade!(
+    parse_variable,
+    var::VARIABLE,
+    parse_uppercase_x,
+    parse_variable1
+);
+rule_cascade!(
+    parse_variable1,
+    var::VARIABLE1,
+    parse_uppercase_y,
+    parse_variable2
+);
+rule_cascade!(
+    parse_variable2,
+    var::VARIABLE2,
+    parse_uppercase_z,
+    parse_variable3
+);
+rule_cascade!(
+    parse_variable3,
+    var::VARIABLE3,
+    parse_lowercase_x,
+    parse_variable4
+);
+rule_cascade!(
+    parse_variable4,
+    var::VARIABLE4,
+    parse_lowercase_y,
+    parse_variable5
+);
+rule_cascade!(
+    parse_variable5,
+    var::VARIABLE5,
+    parse_lowercase_z,
+    parse_variable6
+);
+rule_cascade!(
+    parse_variable6,
+    var::VARIABLE6,
+    parse_uppercase_n,
+    parse_variable7
+);
+rule_cascade!(
+    parse_variable7,
+    var::VARIABLE7,
+    parse_lowercase_n,
+    parse_variable8
+);
+rule_cascade!(
+    parse_variable8,
+    var::VARIABLE8,
+    parse_uppercase_f,
+    parse_variable9
+);
 
 // `Variable9 = UppercaseS () / f` — terminal of cascade
 #[inline(always)]
-fn parse_variable9<const EMIT: bool>(
-    state: &mut ParserState<'_>,
-    pos: u32,
-) -> Result<u32, ()> {
+fn parse_variable9<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::VARIABLE9, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::VARIABLE9, pos)
+    } else {
+        0
+    };
     if let Ok(end) = parse_uppercase_s::<EMIT>(state, pos) {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {
@@ -618,12 +803,13 @@ rule_cascade!(parse_constant, var::CONSTANT, parse_e, parse_constant1);
 
 // `Constant1 = Pi () / f`
 #[inline(always)]
-fn parse_constant1<const EMIT: bool>(
-    state: &mut ParserState<'_>,
-    pos: u32,
-) -> Result<u32, ()> {
+fn parse_constant1<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::CONSTANT1, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::CONSTANT1, pos)
+    } else {
+        0
+    };
     if let Ok(end) = parse_pi::<EMIT>(state, pos) {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {
@@ -645,18 +831,29 @@ rule_term_str!(parse_pi, var::PI, b"PI");
 // =========================================================================
 
 rule_cascade!(parse_function, var::FUNCTION, parse_sine, parse_function1);
-rule_cascade!(parse_function1, var::FUNCTION1, parse_cosine, parse_function2);
-rule_cascade!(parse_function2, var::FUNCTION2, parse_tangent, parse_function3);
+rule_cascade!(
+    parse_function1,
+    var::FUNCTION1,
+    parse_cosine,
+    parse_function2
+);
+rule_cascade!(
+    parse_function2,
+    var::FUNCTION2,
+    parse_tangent,
+    parse_function3
+);
 rule_cascade!(parse_function3, var::FUNCTION3, parse_ln, parse_function4);
 
 // `Function4 = Lg () / f`
 #[inline(always)]
-fn parse_function4<const EMIT: bool>(
-    state: &mut ParserState<'_>,
-    pos: u32,
-) -> Result<u32, ()> {
+fn parse_function4<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::FUNCTION4, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::FUNCTION4, pos)
+    } else {
+        0
+    };
     if let Ok(end) = parse_lg::<EMIT>(state, pos) {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {
@@ -674,12 +871,13 @@ fn parse_function4<const EMIT: bool>(
 macro_rules! rule_term_str_then_var {
     ($name:ident, $kind:expr, $s:expr, $second:ident) => {
         #[inline(always)]
-        fn $name<const EMIT: bool>(
-            state: &mut ParserState<'_>,
-            pos: u32,
-        ) -> Result<u32, ()> {
+        fn $name<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
             let cp = if EMIT { state.checkpoint() } else { 0 };
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Some(end_b) = match_str_emit::<EMIT>(state, pos, $s) {
                 if let Ok(end_c) = $second::<EMIT>(state, end_b) {
                     if EMIT {
@@ -713,7 +911,11 @@ fn parse_expr_in_parentheses<const EMIT: bool>(
     pos: u32,
 ) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::EXPR_IN_PARENTHESES, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::EXPR_IN_PARENTHESES, pos)
+    } else {
+        0
+    };
     if let Some(end_b) = match_char_emit::<EMIT>(state, pos, b'(') {
         if let Ok(end_c) = parse_expr_and_close::<EMIT>(state, end_b) {
             if EMIT {
@@ -735,7 +937,11 @@ fn parse_expr_and_close<const EMIT: bool>(
     pos: u32,
 ) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::EXPR_AND_CLOSE, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::EXPR_AND_CLOSE, pos)
+    } else {
+        0
+    };
     if let Ok(end_b) = parse_sum::<EMIT>(state, pos) {
         if let Some(end_c) = match_char_emit::<EMIT>(state, end_b, b')') {
             if EMIT {
@@ -761,7 +967,11 @@ fn parse_integer_literal<const EMIT: bool>(
     pos: u32,
 ) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::INTEGER_LITERAL, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::INTEGER_LITERAL, pos)
+    } else {
+        0
+    };
     if let Ok(end) = parse_dec_literal::<EMIT>(state, pos) {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {
@@ -776,7 +986,12 @@ fn parse_integer_literal<const EMIT: bool>(
 }
 
 // `FloatLiteral = DecLiteral PointAndDecLiteral / f`
-rule_seq_vv!(parse_float_literal, var::FLOAT_LITERAL, parse_dec_literal, parse_point_and_dec_literal);
+rule_seq_vv!(
+    parse_float_literal,
+    var::FLOAT_LITERAL,
+    parse_dec_literal,
+    parse_point_and_dec_literal
+);
 
 // `PointAndDecLiteral = { Char('.') } DecLiteral / f`
 #[inline(always)]
@@ -785,7 +1000,11 @@ fn parse_point_and_dec_literal<const EMIT: bool>(
     pos: u32,
 ) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::POINT_AND_DEC_LITERAL, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::POINT_AND_DEC_LITERAL, pos)
+    } else {
+        0
+    };
     if let Some(end_b) = match_char_emit::<EMIT>(state, pos, b'.') {
         if let Ok(end_c) = parse_dec_literal::<EMIT>(state, end_b) {
             if EMIT {
@@ -801,7 +1020,12 @@ fn parse_point_and_dec_literal<const EMIT: bool>(
 }
 
 // `DecLiteral = DecDigit ZeroOrMoreDecDigits / f`
-rule_seq_vv!(parse_dec_literal, var::DEC_LITERAL, parse_dec_digit, parse_zero_or_more_dec_digits);
+rule_seq_vv!(
+    parse_dec_literal,
+    var::DEC_LITERAL,
+    parse_dec_digit,
+    parse_zero_or_more_dec_digits
+);
 
 // `ZeroOrMoreDecDigits = DecDigit ZeroOrMoreDecDigits / ()`
 rule_seq_vv_or_empty!(
@@ -819,12 +1043,13 @@ rule_seq_vv_or_empty!(
 // DecDigit8 inline (since its second choice is a terminal, not a variable).
 
 #[inline(always)]
-fn parse_dec_digit<const EMIT: bool>(
-    state: &mut ParserState<'_>,
-    pos: u32,
-) -> Result<u32, ()> {
+fn parse_dec_digit<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::DEC_DIGIT, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::DEC_DIGIT, pos)
+    } else {
+        0
+    };
     if let Some(end) = match_char_emit::<EMIT>(state, pos, b'0') {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {
@@ -835,7 +1060,11 @@ fn parse_dec_digit<const EMIT: bool>(
     if EMIT {
         state.truncate(cp);
     }
-    let s = if EMIT { state.push_start(var::DEC_DIGIT, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::DEC_DIGIT, pos)
+    } else {
+        0
+    };
     if let Ok(end) = parse_dec_digit1::<EMIT>(state, pos) {
         if EMIT {
             state.push_end(var::DEC_DIGIT, end, s);
@@ -851,12 +1080,13 @@ fn parse_dec_digit<const EMIT: bool>(
 macro_rules! rule_dec_digit_step {
     ($name:ident, $kind:expr, $byte:expr, $next:ident) => {
         #[inline(always)]
-        fn $name<const EMIT: bool>(
-            state: &mut ParserState<'_>,
-            pos: u32,
-        ) -> Result<u32, ()> {
+        fn $name<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
             let cp = if EMIT { state.checkpoint() } else { 0 };
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Some(end) = match_char_emit::<EMIT>(state, pos, $byte) {
                 let _ = match_empty_emit::<EMIT>(state, end);
                 if EMIT {
@@ -867,7 +1097,11 @@ macro_rules! rule_dec_digit_step {
             if EMIT {
                 state.truncate(cp);
             }
-            let s = if EMIT { state.push_start($kind, pos) } else { 0 };
+            let s = if EMIT {
+                state.push_start($kind, pos)
+            } else {
+                0
+            };
             if let Ok(end) = $next::<EMIT>(state, pos) {
                 if EMIT {
                     state.push_end($kind, end, s);
@@ -894,12 +1128,13 @@ rule_dec_digit_step!(parse_dec_digit7, var::DEC_DIGIT7, b'7', parse_dec_digit8);
 // In mpl semantics, a terminal second choice is returned directly without
 // wrapping in DecDigit8.
 #[inline(always)]
-fn parse_dec_digit8<const EMIT: bool>(
-    state: &mut ParserState<'_>,
-    pos: u32,
-) -> Result<u32, ()> {
+fn parse_dec_digit8<const EMIT: bool>(state: &mut ParserState<'_>, pos: u32) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::DEC_DIGIT8, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::DEC_DIGIT8, pos)
+    } else {
+        0
+    };
     if let Some(end) = match_char_emit::<EMIT>(state, pos, b'8') {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {
@@ -921,7 +1156,12 @@ fn parse_dec_digit8<const EMIT: bool>(
 // Operator wrappers
 // =========================================================================
 
-rule_cascade!(parse_plus_or_minus, var::PLUS_OR_MINUS, parse_plus, parse_plus_or_minus1);
+rule_cascade!(
+    parse_plus_or_minus,
+    var::PLUS_OR_MINUS,
+    parse_plus,
+    parse_plus_or_minus1
+);
 
 // `PlusOrMinus1 = Minus () / f`
 #[inline(always)]
@@ -930,7 +1170,11 @@ fn parse_plus_or_minus1<const EMIT: bool>(
     pos: u32,
 ) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::PLUS_OR_MINUS1, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::PLUS_OR_MINUS1, pos)
+    } else {
+        0
+    };
     if let Ok(end) = parse_minus::<EMIT>(state, pos) {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {
@@ -947,7 +1191,12 @@ fn parse_plus_or_minus1<const EMIT: bool>(
 rule_term_char!(parse_plus, var::PLUS, b'+');
 rule_term_char!(parse_minus, var::MINUS, b'-');
 
-rule_cascade!(parse_star_or_slash, var::STAR_OR_SLASH, parse_star, parse_star_or_slash1);
+rule_cascade!(
+    parse_star_or_slash,
+    var::STAR_OR_SLASH,
+    parse_star,
+    parse_star_or_slash1
+);
 
 // `StarOrSlash1 = Slash () / f`
 #[inline(always)]
@@ -956,7 +1205,11 @@ fn parse_star_or_slash1<const EMIT: bool>(
     pos: u32,
 ) -> Result<u32, ()> {
     let cp = if EMIT { state.checkpoint() } else { 0 };
-    let s = if EMIT { state.push_start(var::STAR_OR_SLASH1, pos) } else { 0 };
+    let s = if EMIT {
+        state.push_start(var::STAR_OR_SLASH1, pos)
+    } else {
+        0
+    };
     if let Ok(end) = parse_slash::<EMIT>(state, pos) {
         let _ = match_empty_emit::<EMIT>(state, end);
         if EMIT {

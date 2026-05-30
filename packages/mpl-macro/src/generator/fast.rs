@@ -104,7 +104,10 @@ fn emit_terminal(raw: &str, pos_tok: TokenStream) -> TokenStream {
     if let Expr::Call(ExprCall { func, args, .. }) = &parsed {
         if let Expr::Path(ExprPath { path, .. }) = &**func {
             if path.is_ident("Char") {
-                if let Some(Expr::Lit(ExprLit { lit: Lit::Char(c), .. })) = args.first() {
+                if let Some(Expr::Lit(ExprLit {
+                    lit: Lit::Char(c), ..
+                })) = args.first()
+                {
                     let byte = c.value() as u32 as u8;
                     return quote! {
                         {
@@ -123,7 +126,10 @@ fn emit_terminal(raw: &str, pos_tok: TokenStream) -> TokenStream {
                     };
                 }
             } else if path.is_ident("Str") {
-                if let Some(Expr::Lit(ExprLit { lit: Lit::Str(s), .. })) = args.first() {
+                if let Some(Expr::Lit(ExprLit {
+                    lit: Lit::Str(s), ..
+                })) = args.first()
+                {
                     let bytes_lit = syn::LitByteStr::new(s.value().as_bytes(), s.span());
                     return quote! {
                         {
@@ -381,10 +387,13 @@ fn generate_first_byte_dispatcher(
     }
 
     let arms = groups.iter().map(|(alt_indices, bytes)| {
-        let byte_pat: Vec<TokenStream> = bytes.iter().map(|b| {
-            let b = *b;
-            quote! { #b }
-        }).collect();
+        let byte_pat: Vec<TokenStream> = bytes
+            .iter()
+            .map(|b| {
+                let b = *b;
+                quote! { #b }
+            })
+            .collect();
         let pat = if byte_pat.len() == 1 {
             let b = &byte_pat[0];
             quote! { #b }

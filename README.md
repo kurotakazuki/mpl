@@ -35,13 +35,17 @@ fast path automatically.
 All numbers below are recognition-only (`bool` return), apples-to-apples.
 Lower is better; first-place per row in **bold**.
 
+Benchmarks were re-run on 2026-05-30 with `RUSTFLAGS="-C target-cpu=native"`
+after dependency refresh (`pest 2.8.6`, `pest_derive 2.8.6`, `peg 0.8.6`,
+`winnow 1.0.3`, `nom 8.0.0`, `chumsky 0.13.0`, `criterion 0.8.2`).
+
 ### Parentheses (no backtracking, depth N)
 
 | Size | **mpl-fast-check** | peg | winnow | nom | pest | chumsky |
 |---|---|---|---|---|---|---|
-| nested-1024 | **1.96 µs** | 7.06 µs | 7.17 µs | 6.91 µs | 85.6 µs | 20.3 µs |
-| nested-4096 | **8.12 µs** | 29.3 µs | 27.5 µs | 26.7 µs | 333 µs | 77.4 µs |
-| flat-1024 | **1.80 µs** | 3.86 µs | 3.76 µs | 3.99 µs | 74.4 µs | 14.2 µs |
+| nested-1024 | **2.26 µs** | 8.70 µs | 8.68 µs | 7.50 µs | 93.8 µs | 23.7 µs |
+| nested-4096 | **9.23 µs** | 35.6 µs | 33.5 µs | 20.8 µs | 389 µs | 93.2 µs |
+| flat-1024 | **2.11 µs** | 4.37 µs | 4.76 µs | 4.92 µs | 96.7 µs | 17.8 µs |
 
 ### JSON (full subset with escapes)
 
@@ -56,10 +60,10 @@ stratify the comparison into three apples-to-apples tiers.
 
 | Shape (~ size) | **mpl-fast-gen** | peg `()` | mpl/peg |
 |---|---|---|---|
-| json-1024 (~85 KB) | **130 µs** | 241 µs | mpl 1.86× faster |
-| canada-1024 | **17.8 µs** | 41.0 µs | mpl 2.31× faster |
-| twitter-256 | **31.5 µs** | 56.5 µs | mpl 1.79× faster |
-| citm-1024 | **82.3 µs** | 159 µs | mpl 1.94× faster |
+| json-1024 (~85 KB) | **148 µs** | 261 µs | mpl 1.76× faster |
+| canada-1024 | **18.2 µs** | 45.1 µs | mpl 2.48× faster |
+| twitter-256 | **34.3 µs** | 62.3 µs | mpl 1.82× faster |
+| citm-1024 | **87.8 µs** | 171.9 µs | mpl 1.96× faster |
 
 #### Tier 2: Flat token / Pair queue construction
 
@@ -69,10 +73,10 @@ token streams that the caller walks — same kind of work.
 
 | Shape | mpl-fast-gen-tokens | pest | mpl/pest |
 |---|---|---|---|
-| json-1024 | **1.34 ms** | 1.57 ms | mpl 1.17× faster |
-| canada-1024 | 378 µs | **229 µs** | pest 1.65× faster |
-| twitter-256 | **334 µs** | 368 µs | mpl 1.10× faster |
-| citm-1024 | **970 µs** | 1.17 ms | mpl 1.21× faster |
+| json-1024 | **1.52 ms** | 1.78 ms | mpl 1.17× faster |
+| canada-1024 | 406 µs | **241 µs** | pest 1.68× faster |
+| twitter-256 | **362 µs** | 397 µs | mpl 1.10× faster |
+| citm-1024 | **1.10 ms** | 1.15 ms | mpl 1.05× faster |
 
 `pest` wins on `canada-1024` because mpl's single-rule TDPL form emits
 a `Start`/`End` pair per variable per match — finer-grained than pest's
@@ -88,10 +92,10 @@ reference, here is what each tier looks like on the same input:
 
 | Shape | mpl-fast-gen-recognize | mpl-fast-gen-tokens | serde_json (`Value`) |
 |---|---|---|---|
-| json-1024 | 130 µs | 1.34 ms | 572 µs |
-| canada-1024 | 17.8 µs | 378 µs | 85.2 µs |
-| twitter-256 | 31.5 µs | 334 µs | 111 µs |
-| citm-1024 | 82.3 µs | 970 µs | 399 µs |
+| json-1024 | 148 µs | 1.52 ms | 637 µs |
+| canada-1024 | 18.2 µs | 406 µs | 94.5 µs |
+| twitter-256 | 34.3 µs | 362 µs | 125 µs |
+| citm-1024 | 87.8 µs | 1.10 ms | 473 µs |
 
 `serde_json` is the de-facto reference and is between the recognition
 tier and the token tier — it builds nested `Vec<Value>` / `BTreeMap`
@@ -125,9 +129,9 @@ as MPL's Squirrel pass).
 
 | Size | **mpl-fast-gen** | peg cache-lr | mpl-squirrel-recognize (trait) |
 |---|---|---|---|
-| lsum-64 | **2.25 µs** | 2.54 µs | 30.1 µs |
-| lsum-256 | **8.42 µs** | 10.7 µs | 119 µs |
-| lsum-1024 | **24.5 µs** | linear | 397 µs |
+| lsum-64 | **1.95 µs** | 2.28 µs | 28.8 µs |
+| lsum-256 | **7.92 µs** | 9.04 µs | 118 µs |
+| lsum-1024 | **30.0 µs** | 36.0 µs | 464 µs |
 
 Across `lsum-4` → `lsum-1024`, `mpl-fast-gen` scales 4×-per-step (linear) just
 like `peg`, and beats it by 1.04×–1.27× on every size measured.
@@ -139,8 +143,8 @@ Bench harness and grammars are in [examples/paren_bench/](examples/paren_bench/)
 `Cargo.toml`:
 ```toml
 [dependencies]
-mpl = "0.3"
-mpl-macro = "0.2"
+mpl = "0.3.1"
+mpl-macro = "0.2.1"
 ```
 
 The fast path is `#[derive(FastParse)]`. Write a grammar file and derive:

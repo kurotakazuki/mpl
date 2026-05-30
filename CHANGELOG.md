@@ -5,7 +5,7 @@ All notable changes to MPL will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/) and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
-## [mpl 0.3.0 / mpl-macro 0.2.0] — Unreleased
+## [mpl 0.3.1 / mpl-macro 0.2.1] — Unreleased
 
 This is a major update centered on a new static-codegen parser backend
 (`#[derive(FastParse)]`) that makes MPL **outperform `pest`, `peg`, `nom`,
@@ -84,6 +84,11 @@ Applied automatically by `FastParse` based on grammar structure:
 
 ### Changed
 
+- Dependency refresh to latest stable parser/bench stack used in published
+  comparisons: `pest 2.8.6`, `pest_derive 2.8.6`, `peg 0.8.6`,
+  `winnow 1.0.3`, `nom 8.0.0`, `chumsky 0.13.0`, `criterion 0.8.2`.
+- Re-ran criterion benchmarks on 2026-05-30 and updated README timing tables
+  from the regenerated `target/criterion/*/new/estimates.json` medians.
 - `Cargo.toml` workspace pins `[profile.bench]` to `lto = "fat"` and
   `codegen-units = 1`. Document `RUSTFLAGS="-C target-cpu=native"` in
   the README for last-mile micro-tuning.

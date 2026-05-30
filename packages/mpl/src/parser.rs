@@ -334,9 +334,7 @@ where
             E::T(terminal_symbol) => {
                 self.eval_terminal_symbol(input, terminal_symbol, pos.clone(), max_pos)
             }
-            E::V(lhs_of_fc_v) => {
-                self.packrat_eval(input, pos, rules, lhs_of_fc_v, max_pos, memo)
-            }
+            E::V(lhs_of_fc_v) => self.packrat_eval(input, pos, rules, lhs_of_fc_v, max_pos, memo),
         };
 
         if let Ok(left_ast) = left_ast {
@@ -528,17 +526,10 @@ where
 
         if let Ok(left_ast) = left_ast {
             let right_ast: Result<AST<V, S, O>, AST<V, S, O>> = match &right_rule.first.rhs {
-                E::T(t) => {
-                    self.eval_terminal_symbol(input, t, left_ast.span.hi(input), max_pos)
+                E::T(t) => self.eval_terminal_symbol(input, t, left_ast.span.hi(input), max_pos),
+                E::V(rhs) => {
+                    self.squirrel_eval(input, &left_ast.span.hi(input), rules, rhs, max_pos, memo)
                 }
-                E::V(rhs) => self.squirrel_eval(
-                    input,
-                    &left_ast.span.hi(input),
-                    rules,
-                    rhs,
-                    max_pos,
-                    memo,
-                ),
             };
 
             if let Ok(right_ast) = right_ast {
@@ -622,14 +613,12 @@ where
             }
         }
 
-        memo.insert(
-            key.clone(),
-            SquirrelRecEntry::InProgress { seed: None },
-        );
+        memo.insert(key.clone(), SquirrelRecEntry::InProgress { seed: None });
 
         let mut best: Option<P> = None;
         loop {
-            let result = self.squirrel_rec_eval_uncached(input, pos, rules, variable, max_pos, memo);
+            let result =
+                self.squirrel_rec_eval_uncached(input, pos, rules, variable, max_pos, memo);
             let grew = match (&result, &best) {
                 (Some(_), None) => true,
                 (Some(n), Some(o)) => n > o,

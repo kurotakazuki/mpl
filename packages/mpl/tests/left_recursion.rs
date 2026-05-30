@@ -113,8 +113,11 @@ fn three_digits_left_associates() {
     let first_choice = ast.as_first().expect("first choice");
     let lhs_ast = &first_choice.lhs;
     let lhs_internal = lhs_ast.as_internal().expect("internal node on LHS");
-    assert_eq!(lhs_internal.value.0, LSumVariable::LSum,
-        "LHS of outermost LSum should be another LSum (left-associative)");
+    assert_eq!(
+        lhs_internal.value.0,
+        LSumVariable::LSum,
+        "LHS of outermost LSum should be another LSum (left-associative)"
+    );
 }
 
 #[test]

@@ -591,12 +591,48 @@ impl<'a> MplgRules {
     // so that grammars can write `Char('\n')`, `Char('\t')`, `Char('\\')`,
     // etc. The macro forwards the captured raw bytes to `syn`, which
     // interprets the escape per Rust's char-literal grammar.
-    mplg_rule!(QUOTE_ESCAPE_RULE, QuoteEscape, { Str("\\'") }, (), QuoteEscape1);
-    mplg_rule!(QUOTE_ESCAPE1_RULE, QuoteEscape1, { Str("\\\"") }, (), QuoteEscape2);
-    mplg_rule!(QUOTE_ESCAPE2_RULE, QuoteEscape2, { Str("\\\\") }, (), QuoteEscape3);
-    mplg_rule!(QUOTE_ESCAPE3_RULE, QuoteEscape3, { Str("\\n") }, (), QuoteEscape4);
-    mplg_rule!(QUOTE_ESCAPE4_RULE, QuoteEscape4, { Str("\\t") }, (), QuoteEscape5);
-    mplg_rule!(QUOTE_ESCAPE5_RULE, QuoteEscape5, { Str("\\r") }, (), QuoteEscape6);
+    mplg_rule!(
+        QUOTE_ESCAPE_RULE,
+        QuoteEscape,
+        { Str("\\'") },
+        (),
+        QuoteEscape1
+    );
+    mplg_rule!(
+        QUOTE_ESCAPE1_RULE,
+        QuoteEscape1,
+        { Str("\\\"") },
+        (),
+        QuoteEscape2
+    );
+    mplg_rule!(
+        QUOTE_ESCAPE2_RULE,
+        QuoteEscape2,
+        { Str("\\\\") },
+        (),
+        QuoteEscape3
+    );
+    mplg_rule!(
+        QUOTE_ESCAPE3_RULE,
+        QuoteEscape3,
+        { Str("\\n") },
+        (),
+        QuoteEscape4
+    );
+    mplg_rule!(
+        QUOTE_ESCAPE4_RULE,
+        QuoteEscape4,
+        { Str("\\t") },
+        (),
+        QuoteEscape5
+    );
+    mplg_rule!(
+        QUOTE_ESCAPE5_RULE,
+        QuoteEscape5,
+        { Str("\\r") },
+        (),
+        QuoteEscape6
+    );
     mplg_rule!(QUOTE_ESCAPE6_RULE, QuoteEscape6, { Str("\\0") }, (), f);
     mplg_rule!(END_OF_LINE_RULE, EndOfLine, { Char('\n') }, (), {
         Str("\r\n")

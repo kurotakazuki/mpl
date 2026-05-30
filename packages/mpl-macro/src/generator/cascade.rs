@@ -70,13 +70,11 @@ fn try_resolve_byte_set<'a>(
     result: &HashMap<&'a str, BTreeSet<u8>>,
 ) -> Option<BTreeSet<u8>> {
     match e {
-        E::T(TerminalSymbol::Original(raw)) => {
-            extract_char_byte(raw).map(|b| {
-                let mut s = BTreeSet::new();
-                s.insert(b);
-                s
-            })
-        }
+        E::T(TerminalSymbol::Original(raw)) => extract_char_byte(raw).map(|b| {
+            let mut s = BTreeSet::new();
+            s.insert(b);
+            s
+        }),
         E::V(name) => result.get(name).cloned(),
         _ => None,
     }
@@ -220,8 +218,7 @@ pub fn analyze_first_byte_dispatch<'a>(
     firsts: &HashMap<String, FirstSet>,
     char_classes: &HashMap<&'a str, BTreeSet<u8>>,
 ) -> HashMap<&'a str, DispatchCascade<'a>> {
-    let rule_map: HashMap<&str, &Rule<&str, &str>> =
-        rules.iter().map(|r| (r.value, *r)).collect();
+    let rule_map: HashMap<&str, &Rule<&str, &str>> = rules.iter().map(|r| (r.value, *r)).collect();
 
     let mut result = HashMap::new();
     for r in rules {
